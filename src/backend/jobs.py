@@ -24,6 +24,8 @@ from typing import Callable
 
 import cv2
 
+from src.vision.frame_processing import ProcessingCancelled
+
 from .schemas import TERMINAL, AnalysisSettings, Job, JobStatus, JobSummary
 
 ProgressFn = Callable[[float], None]
@@ -210,7 +212,7 @@ class JobManager:
             summary = JobSummary(frames=int(result.get("frames", 0)), fps=float(result.get("fps", 0.0)),
                                  tracks_total=len(tracks), tracks_moving=sum(1 for t in tracks if t.get("moving")))
             self._update(job_id, status=JobStatus.done, progress=1.0, summary=summary)
-        except JobCancelled:
+        except (JobCancelled, ProcessingCancelled):
             self._update(job_id, status=JobStatus.cancelled)
         except Exception as exc:  # NFR-05: a failing job ends in "failed" with a reason; the service keeps running
             self._update(job_id, status=JobStatus.failed, error=f"{type(exc).__name__}: {exc}")
