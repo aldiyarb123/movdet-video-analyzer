@@ -23,6 +23,14 @@ The first shared agreement is the data contract. The proposed observation format
 is described in [DIP-49](dip-49.md); Alikhan reviews it in DIP-47. Agree on field
 names, time units and coordinates before integrating parallel work.
 
+The DIP-52 implementation adds a [versioned pose/interaction feature contract](dip-52.md)
+for DIP-53 training caches and DIP-58 inference. It uses 149 ordered values with
+missing-data masks; both paths share the same causal extractor.
+
+For handover, the anticipation target is the receiver's first contact during a
+confirmed transfer. Completion is a separate annotation. Contact without a transfer
+is incomplete. Giver/receiver roles are ground truth, not feature inputs.
+
 ## First task for each member
 
 | Member | First issue | Concrete outcome |

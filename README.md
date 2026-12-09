@@ -183,4 +183,5 @@ Every change: YouTrack task `DIP-n` → branch `DIP-n-short-name` → commits `D
 The current integration step exposes causal per-frame observations while preserving
 the existing track/report API. See [DIP-49: implementation and run commands](docs/action-anticipation/dip-49.md)
 and [team tasks, handoffs and starter prompts](docs/action-anticipation/team-start.md).
+The next step adds [DIP-52: pose, interaction features and cache/API export](docs/action-anticipation/dip-52.md).
 Action training and live-camera integration follow in their respective YouTrack tasks.

@@ -330,6 +330,48 @@
         }
       }
     },
+    "/api/jobs/{job_id}/features": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Job Features",
+        "description": "DIP-52: complete causal pose/interaction cache; schema + frames + end record.",
+        "operationId": "job_features_api_jobs__job_id__features_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job or feature cache not found"
+          },
+          "409": {
+            "description": "Job has not completed successfully"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/report.json": {
       "get": {
         "tags": [
@@ -552,6 +594,9 @@
           },
           "motion": {
             "$ref": "#/components/schemas/MotionSettings"
+          },
+          "features": {
+            "$ref": "#/components/schemas/FeatureSettings"
           }
         },
         "additionalProperties": false,
@@ -563,6 +608,7 @@
         "properties": {
           "video": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Video"
           },
@@ -583,6 +629,74 @@
           "video"
         ],
         "title": "Body_create_job_api_jobs_post"
+      },
+      "FeatureSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "pose_model": {
+            "type": "string",
+            "const": "yolo11n-pose.pt",
+            "title": "Pose Model",
+            "default": "yolo11n-pose.pt"
+          },
+          "pose_confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Pose Confidence",
+            "default": 0.25
+          },
+          "keypoint_confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Keypoint Confidence",
+            "default": 0.5
+          },
+          "sample_hz": {
+            "type": "number",
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Sample Hz",
+            "default": 10.0
+          },
+          "history_s": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "History S",
+            "default": 3.0
+          },
+          "max_gap_s": {
+            "type": "number",
+            "maximum": 5.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Max Gap S",
+            "default": 0.5
+          },
+          "target_classes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "laptop",
+                "backpack",
+                "suitcase"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Target Classes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FeatureSettings",
+        "description": "DIP-52: opt-in pose/features; all histories have explicit memory limits."
       },
       "HTTPValidationError": {
         "properties": {
