@@ -44,7 +44,7 @@ async def measure(base, camera, duration, startup_timeout, slow_client_s=0.0):
     decodes, pipeline = [], []
     frames = skipped = detections = poses = feature_frames = ready_candidates = 0
     async with connect(ws_url.rstrip("/") + path + "/stream", max_size=32 * 1024 * 1024,
-                       max_queue=1) as ws:
+                       max_queue=1, close_timeout=1) as ws:
         while True:
             now = time.monotonic()
             if first is None and now - started > startup_timeout:

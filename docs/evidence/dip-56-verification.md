@@ -83,13 +83,33 @@ display scanout. `latency_origin=opencv_read_return` and
 `sensor_timestamp_available=false` are transmitted explicitly. Sensor-to-display
 latency has **not** been measured. The probe does not render a browser window.
 
-## Mac webcam and deployment limits
+## Physical Mac webcam
 
-The user authorized the Mac webcam. A real AVFoundation open was attempted, but
-macOS reported `not authorized to capture video (status 0)` and did not deliver a
-frame. A successful physical-webcam run remains pending OS camera permission;
-RTSP results must not be presented as physical-webcam verification. No permission
-database was changed and no webcam footage was saved.
+After the user granted macOS camera permission, the actual `webcam-0` device was
+opened through AVFoundation on the same M1 Pro. Two runs exercised capture,
+YOLO11n/ByteTrack, optional pose/features, JPEG encoding and a real decode/ACK client.
+Original and preview images were 640×480. Only aggregate measurements were saved;
+no webcam images, clips, keypoints or individual boxes were written to disk.
+
+| Device | Stream interval (s) | Frames received | Delivered FPS | Pipeline p95 (ms) | ACK p95 (ms) | Startup (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| MPS | 20.039 | 560 | 27.90 | 39.58 | 73.18 | 8.48 |
+| CPU | 10.031 | 98 | 9.67 | 141.52 | 172.52 | 5.03 |
+
+The MPS client skipped 33 published frames while continuing to receive current
+images. CPU processing replaced 278 queued capture frames and discarded one stale
+result while models initialized. Both sessions stopped cleanly with
+`forced_stop=false`, without read failures or reconnect attempts. The initial MPS
+probe spent an additional approximately 10 s closing a full WS receive buffer;
+this does not enter its inter-frame FPS measurement. The probe now bounds WS close
+to one second; the subsequent CPU run completed its startup and stream interval in
+15.12 s. Camera/model complexity and pose sampling affect throughput; these are
+short integration measurements, not action-quality or long-duration guarantees.
+
+The earlier permission-denied attempt was resolved by the user's normal macOS
+permission change. No permission database was modified by the implementation.
+
+## Deployment limits
 
 The deployment includes nginx WebSocket Upgrade forwarding, localhost origins for
 ports 5173/8000/8080, private-registry exclusions from Docker/Git, and pose weights
@@ -147,4 +167,4 @@ SHA-256:
 
 Model weights, test-service binaries, generated clips and private source files are
 local ignored files. Another team member reviews the PR before merge; the issue
-should retain its open review state, including the pending webcam check.
+should retain its open review state until that workflow is complete.

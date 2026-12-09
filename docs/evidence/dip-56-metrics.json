@@ -495,14 +495,260 @@
       "stop_status": "stopped",
       "forced_stop": false,
       "completed_at": "2026-12-09T23:07:02.375228+00:00"
+    },
+    "webcam-mps-features": {
+      "started_at": "2026-12-09T23:40:29.285780+00:00",
+      "completed_at": "2026-12-09T23:41:07.866992+00:00",
+      "source_id": "webcam-0",
+      "request": {
+        "source_id": "webcam-0",
+        "settings": {
+          "classes": [
+            "person",
+            "backpack",
+            "laptop",
+            "suitcase"
+          ],
+          "confidence": 0.35,
+          "tracker": "bytetrack",
+          "backend": "yolo",
+          "motion": {
+            "min_displacement_px": 25.0,
+            "window_frames": 15
+          },
+          "features": {
+            "enabled": true,
+            "pose_model": "yolo11n-pose.pt",
+            "pose_confidence": 0.25,
+            "keypoint_confidence": 0.5,
+            "sample_hz": 10.0,
+            "history_s": 3.0,
+            "max_gap_s": 0.5,
+            "target_classes": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ]
+          }
+        },
+        "device": "mps",
+        "capture_width": 640,
+        "capture_height": 480,
+        "preview_max_edge": 960,
+        "jpeg_quality": 75,
+        "max_frame_age_s": 0.75,
+        "open_timeout_s": 3.0,
+        "read_timeout_s": 1.5,
+        "reconnect_min_s": 0.25,
+        "reconnect_max_s": 5.0
+      },
+      "client_platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "frames_received": 560,
+      "measured_stream_s": 20.039,
+      "delivered_fps": 27.895,
+      "startup_s": 8.481,
+      "sequence_span": [
+        1,
+        593
+      ],
+      "frame_id_span": [
+        100,
+        703
+      ],
+      "connections": [
+        1
+      ],
+      "states_seen": [
+        "connecting",
+        "starting",
+        "streaming"
+      ],
+      "sizes_original_then_preview": [
+        [
+          640,
+          480,
+          640,
+          480
+        ]
+      ],
+      "delivery_skipped": 33,
+      "detections_received": 450,
+      "poses_received": 134,
+      "feature_frames_received": 168,
+      "ready_candidate_rows": 0,
+      "decode_p95_ms": 0.9111249819397926,
+      "received_pipeline_p95_ms": 39.577624993398786,
+      "slow_client_s": 0,
+      "server": {
+        "id": "a985e7be9550",
+        "source_id": "webcam-0",
+        "status": "streaming",
+        "connection_id": 1,
+        "error_code": null,
+        "stale": false,
+        "has_frame": true,
+        "forced_stop": false,
+        "metrics": {
+          "captured_frames": 1005,
+          "processed_frames": 894,
+          "inferred_frames": 895,
+          "dropped_capture_frames": 110,
+          "dropped_stale_frames": 1,
+          "dropped_output_frames": 0,
+          "read_failures": 0,
+          "reconnects": 0,
+          "capture_fps": 26.190696209960386,
+          "processing_fps": 23.2979950297794,
+          "pipeline_latency_ms": 15.197291038930416,
+          "pipeline_p95_ms": 37.31879196129739,
+          "last_frame_age_ms": 56.265374878421426,
+          "ack_samples": 560,
+          "ack_latency_ms": 70.74595894664526,
+          "ack_p95_ms": 73.1828329153359
+        }
+      },
+      "latency_definition": "OpenCV read-return to client JPEG decode and ACK arrival at server; excludes camera sensor/driver/decoder buffering and display scanout",
+      "images_saved": false,
+      "stop_status": "stopped",
+      "forced_stop": false
+    },
+    "webcam-cpu-features": {
+      "started_at": "2026-12-09T23:41:57.570534+00:00",
+      "completed_at": "2026-12-09T23:42:12.690134+00:00",
+      "source_id": "webcam-0",
+      "request": {
+        "source_id": "webcam-0",
+        "settings": {
+          "classes": [
+            "person",
+            "backpack",
+            "laptop",
+            "suitcase"
+          ],
+          "confidence": 0.35,
+          "tracker": "bytetrack",
+          "backend": "yolo",
+          "motion": {
+            "min_displacement_px": 25.0,
+            "window_frames": 15
+          },
+          "features": {
+            "enabled": true,
+            "pose_model": "yolo11n-pose.pt",
+            "pose_confidence": 0.25,
+            "keypoint_confidence": 0.5,
+            "sample_hz": 10.0,
+            "history_s": 3.0,
+            "max_gap_s": 0.5,
+            "target_classes": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ]
+          }
+        },
+        "device": "cpu",
+        "capture_width": 640,
+        "capture_height": 480,
+        "preview_max_edge": 960,
+        "jpeg_quality": 75,
+        "max_frame_age_s": 0.75,
+        "open_timeout_s": 3.0,
+        "read_timeout_s": 1.5,
+        "reconnect_min_s": 0.25,
+        "reconnect_max_s": 5.0
+      },
+      "client_platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "frames_received": 98,
+      "measured_stream_s": 10.031,
+      "delivered_fps": 9.67,
+      "startup_s": 5.03,
+      "sequence_span": [
+        1,
+        98
+      ],
+      "frame_id_span": [
+        73,
+        374
+      ],
+      "connections": [
+        1
+      ],
+      "states_seen": [
+        "connecting",
+        "starting",
+        "streaming"
+      ],
+      "sizes_original_then_preview": [
+        [
+          640,
+          480,
+          640,
+          480
+        ]
+      ],
+      "delivery_skipped": 0,
+      "detections_received": 97,
+      "poses_received": 96,
+      "feature_frames_received": 97,
+      "ready_candidate_rows": 0,
+      "decode_p95_ms": 1.050249906256795,
+      "received_pipeline_p95_ms": 141.5211670100689,
+      "slow_client_s": 0,
+      "server": {
+        "id": "b1e66ed64b18",
+        "source_id": "webcam-0",
+        "status": "streaming",
+        "connection_id": 1,
+        "error_code": null,
+        "stale": false,
+        "has_frame": true,
+        "forced_stop": false,
+        "metrics": {
+          "captured_frames": 378,
+          "processed_frames": 98,
+          "inferred_frames": 99,
+          "dropped_capture_frames": 278,
+          "dropped_stale_frames": 1,
+          "dropped_output_frames": 0,
+          "read_failures": 0,
+          "reconnects": 0,
+          "capture_fps": 25.413914707863285,
+          "processing_fps": 6.588794473978691,
+          "pipeline_latency_ms": 114.05720887705684,
+          "pipeline_p95_ms": 141.5211670100689,
+          "last_frame_age_ms": 188.15262499265373,
+          "ack_samples": 98,
+          "ack_latency_ms": 151.01979207247496,
+          "ack_p95_ms": 172.52212506718934
+        }
+      },
+      "latency_definition": "OpenCV read-return to client JPEG decode and ACK arrival at server; excludes camera sensor/driver/decoder buffering and display scanout",
+      "images_saved": false,
+      "stop_status": "stopped",
+      "forced_stop": false
     }
   },
   "images_saved": false,
   "latency_origin": "opencv_read_return",
   "sensor_to_display_measured": false,
   "webcam": {
-    "status": "blocked_by_macos_camera_permission",
-    "recording_saved": false,
-    "attempt": "Real AVFoundation open was not authorized; worker retried for 15 s and probe timed out, then stopped cleanly"
+    "status": "passed",
+    "source_id": "webcam-0",
+    "backend": "AVFoundation",
+    "device": "mps",
+    "features": true,
+    "width": 640,
+    "height": 480,
+    "frames_received": 560,
+    "delivered_fps": 27.895,
+    "pipeline_p95_ms": 39.577624993398786,
+    "ack_p95_ms": 73.1828329153359,
+    "images_saved": false,
+    "cpu_verified": true
   }
 }
