@@ -27,6 +27,10 @@ The DIP-52 implementation adds a [versioned pose/interaction feature contract](d
 for DIP-53 training caches and DIP-58 inference. It uses 149 ordered values with
 missing-data masks; both paths share the same causal extractor.
 
+The [DIP-56 camera worker](dip-56.md) supplies live webcam/RTSP frames and the same
+observations/features over an ACK-paced WebSocket. For DIP-59, Asylkhan should read
+its frame/overlay contract and render/acknowledge one complete message at a time.
+
 For handover, the anticipation target is the receiver's first contact during a
 confirmed transfer. Completion is a separate annotation. Contact without a transfer
 is incomplete. Giver/receiver roles are ground truth, not feature inputs.

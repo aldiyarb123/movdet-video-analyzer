@@ -3,6 +3,7 @@
 *.pem
 *.key
 config/*.local.yaml
+config/*.local.json
 
 # Python
 __pycache__/

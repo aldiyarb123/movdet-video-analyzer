@@ -1,0 +1,508 @@
+{
+  "verification_date": "2026-12-10",
+  "hardware": {
+    "cpu": "Apple M1 Pro",
+    "memory_gib": 16,
+    "os": "macOS 26.2 arm64"
+  },
+  "input": {
+    "fixture": "docs/evidence/dip-5/bus-pan.mp4",
+    "sha256": "530b8df46d13f3c3057a28a3d4d695db6628930dd6ccb8f18dc156a19dc6d35b",
+    "width": 640,
+    "height": 480,
+    "fps": 12,
+    "content": "Synthetic pan of the public Ultralytics bus.jpg sample; repeated over real RTSP/TCP",
+    "mediamtx": "1.22.1",
+    "ffmpeg": "imageio-ffmpeg bundled FFmpeg 9.0"
+  },
+  "runs": {
+    "rtsp-cpu-features": {
+      "source_id": "rtsp-local",
+      "request": {
+        "source_id": "rtsp-local",
+        "settings": {
+          "classes": [
+            "person",
+            "backpack",
+            "laptop",
+            "suitcase"
+          ],
+          "confidence": 0.35,
+          "tracker": "bytetrack",
+          "backend": "yolo",
+          "motion": {
+            "min_displacement_px": 25.0,
+            "window_frames": 15
+          },
+          "features": {
+            "enabled": true,
+            "pose_model": "yolo11n-pose.pt",
+            "pose_confidence": 0.25,
+            "keypoint_confidence": 0.5,
+            "sample_hz": 10.0,
+            "history_s": 3.0,
+            "max_gap_s": 0.5,
+            "target_classes": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ]
+          }
+        },
+        "device": "cpu",
+        "capture_width": 640,
+        "capture_height": 480,
+        "preview_max_edge": 960,
+        "jpeg_quality": 75,
+        "max_frame_age_s": 0.75,
+        "open_timeout_s": 3.0,
+        "read_timeout_s": 1.5,
+        "reconnect_min_s": 0.25,
+        "reconnect_max_s": 5.0
+      },
+      "client_platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "frames_received": 107,
+      "measured_stream_s": 14.19,
+      "delivered_fps": 7.47,
+      "startup_s": 5.176,
+      "sequence_span": [
+        1,
+        107
+      ],
+      "frame_id_span": [
+        36,
+        217
+      ],
+      "connections": [
+        1
+      ],
+      "states_seen": [
+        "connecting",
+        "starting",
+        "streaming"
+      ],
+      "sizes_original_then_preview": [
+        [
+          640,
+          480,
+          640,
+          480
+        ]
+      ],
+      "delivery_skipped": 0,
+      "detections_received": 213,
+      "poses_received": 172,
+      "feature_frames_received": 87,
+      "ready_candidate_rows": 0,
+      "decode_p95_ms": 1.3357079587876797,
+      "received_pipeline_p95_ms": 140.8094170037657,
+      "slow_client_s": 0.0,
+      "server": {
+        "id": "995f099a5428",
+        "source_id": "rtsp-local",
+        "status": "streaming",
+        "connection_id": 1,
+        "error_code": null,
+        "stale": false,
+        "has_frame": true,
+        "forced_stop": false,
+        "metrics": {
+          "captured_frames": 220,
+          "processed_frames": 108,
+          "inferred_frames": 109,
+          "dropped_capture_frames": 110,
+          "dropped_stale_frames": 1,
+          "dropped_output_frames": 0,
+          "read_failures": 0,
+          "reconnects": 0,
+          "capture_fps": 10.939096942042191,
+          "processing_fps": 5.370103080978047,
+          "pipeline_latency_ms": 101.78695805370808,
+          "pipeline_p95_ms": 140.8094170037657,
+          "last_frame_age_ms": 164.40325020812452,
+          "ack_samples": 107,
+          "ack_latency_ms": 135.28166711330414,
+          "ack_p95_ms": 179.7177919652313
+        }
+      },
+      "latency_definition": "OpenCV read-return to client JPEG decode and ACK arrival at server; excludes camera sensor/driver/decoder buffering and display scanout",
+      "images_saved": false,
+      "stop_status": "stopped",
+      "forced_stop": false,
+      "completed_at": "2026-12-09T23:07:53.977105+00:00"
+    },
+    "rtsp-mps-slow-client": {
+      "source_id": "rtsp-local",
+      "request": {
+        "source_id": "rtsp-local",
+        "settings": {
+          "classes": [
+            "person",
+            "backpack",
+            "laptop",
+            "suitcase"
+          ],
+          "confidence": 0.35,
+          "tracker": "bytetrack",
+          "backend": "yolo",
+          "motion": {
+            "min_displacement_px": 25.0,
+            "window_frames": 15
+          },
+          "features": {
+            "enabled": true,
+            "pose_model": "yolo11n-pose.pt",
+            "pose_confidence": 0.25,
+            "keypoint_confidence": 0.5,
+            "sample_hz": 10.0,
+            "history_s": 3.0,
+            "max_gap_s": 0.5,
+            "target_classes": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ]
+          }
+        },
+        "device": "mps",
+        "capture_width": 640,
+        "capture_height": 480,
+        "preview_max_edge": 960,
+        "jpeg_quality": 75,
+        "max_frame_age_s": 0.75,
+        "open_timeout_s": 3.0,
+        "read_timeout_s": 1.5,
+        "reconnect_min_s": 0.25,
+        "reconnect_max_s": 5.0
+      },
+      "client_platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "frames_received": 32,
+      "measured_stream_s": 14.841,
+      "delivered_fps": 2.089,
+      "startup_s": 5.457,
+      "sequence_span": [
+        1,
+        117
+      ],
+      "frame_id_span": [
+        41,
+        229
+      ],
+      "connections": [
+        1
+      ],
+      "states_seen": [
+        "connecting",
+        "starting",
+        "streaming"
+      ],
+      "sizes_original_then_preview": [
+        [
+          640,
+          480,
+          640,
+          480
+        ]
+      ],
+      "delivery_skipped": 85,
+      "detections_received": 49,
+      "poses_received": 41,
+      "feature_frames_received": 24,
+      "ready_candidate_rows": 0,
+      "decode_p95_ms": 1.988082891330123,
+      "received_pipeline_p95_ms": 53.10562485828996,
+      "slow_client_s": 0.35,
+      "server": {
+        "id": "5e7c4ef7a41f",
+        "source_id": "rtsp-local",
+        "status": "streaming",
+        "connection_id": 1,
+        "error_code": null,
+        "stale": false,
+        "has_frame": true,
+        "forced_stop": false,
+        "metrics": {
+          "captured_frames": 230,
+          "processed_frames": 117,
+          "inferred_frames": 118,
+          "dropped_capture_frames": 112,
+          "dropped_stale_frames": 1,
+          "dropped_output_frames": 0,
+          "read_failures": 0,
+          "reconnects": 0,
+          "capture_fps": 11.44652581361259,
+          "processing_fps": 5.8227988919422415,
+          "pipeline_latency_ms": 53.10562485828996,
+          "pipeline_p95_ms": 47.48237505555153,
+          "last_frame_age_ms": 518.4751658234745,
+          "ack_samples": 32,
+          "ack_latency_ms": 476.6181248705834,
+          "ack_p95_ms": 489.9583749938756
+        }
+      },
+      "latency_definition": "OpenCV read-return to client JPEG decode and ACK arrival at server; excludes camera sensor/driver/decoder buffering and display scanout",
+      "images_saved": false,
+      "stop_status": "stopped",
+      "forced_stop": false,
+      "completed_at": "2026-12-09T23:08:15.413618+00:00"
+    },
+    "rtsp-mps-features": {
+      "source_id": "rtsp-local",
+      "request": {
+        "source_id": "rtsp-local",
+        "settings": {
+          "classes": [
+            "person",
+            "backpack",
+            "laptop",
+            "suitcase"
+          ],
+          "confidence": 0.35,
+          "tracker": "bytetrack",
+          "backend": "yolo",
+          "motion": {
+            "min_displacement_px": 25.0,
+            "window_frames": 15
+          },
+          "features": {
+            "enabled": true,
+            "pose_model": "yolo11n-pose.pt",
+            "pose_confidence": 0.25,
+            "keypoint_confidence": 0.5,
+            "sample_hz": 10.0,
+            "history_s": 3.0,
+            "max_gap_s": 0.5,
+            "target_classes": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ]
+          }
+        },
+        "device": "mps",
+        "capture_width": 640,
+        "capture_height": 480,
+        "preview_max_edge": 960,
+        "jpeg_quality": 75,
+        "max_frame_age_s": 0.75,
+        "open_timeout_s": 3.0,
+        "read_timeout_s": 1.5,
+        "reconnect_min_s": 0.25,
+        "reconnect_max_s": 5.0
+      },
+      "client_platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "frames_received": 149,
+      "measured_stream_s": 20.057,
+      "delivered_fps": 7.379,
+      "startup_s": 15.365,
+      "sequence_span": [
+        1,
+        152
+      ],
+      "frame_id_span": [
+        161,
+        402
+      ],
+      "connections": [
+        1
+      ],
+      "states_seen": [
+        "connecting",
+        "starting",
+        "streaming"
+      ],
+      "sizes_original_then_preview": [
+        [
+          640,
+          480,
+          640,
+          480
+        ]
+      ],
+      "delivery_skipped": 3,
+      "detections_received": 298,
+      "poses_received": 258,
+      "feature_frames_received": 119,
+      "ready_candidate_rows": 0,
+      "decode_p95_ms": 1.7442090902477503,
+      "received_pipeline_p95_ms": 47.14570799842477,
+      "slow_client_s": 0,
+      "server": {
+        "id": "b0e1e653517f",
+        "source_id": "rtsp-local",
+        "status": "streaming",
+        "connection_id": 1,
+        "error_code": null,
+        "stale": false,
+        "has_frame": true,
+        "forced_stop": false,
+        "metrics": {
+          "captured_frames": 403,
+          "processed_frames": 152,
+          "inferred_frames": 153,
+          "dropped_capture_frames": 250,
+          "dropped_stale_frames": 1,
+          "dropped_output_frames": 0,
+          "read_failures": 0,
+          "reconnects": 0,
+          "capture_fps": 11.436379031051409,
+          "processing_fps": 4.3134734179643015,
+          "pipeline_latency_ms": 29.62062507867813,
+          "pipeline_p95_ms": 44.75291701965034,
+          "last_frame_age_ms": 103.12895895913243,
+          "ack_samples": 149,
+          "ack_latency_ms": 67.24695907905698,
+          "ack_p95_ms": 84.10441712476313
+        }
+      },
+      "latency_definition": "OpenCV read-return to client JPEG decode and ACK arrival at server; excludes camera sensor/driver/decoder buffering and display scanout",
+      "images_saved": false,
+      "stop_status": "stopped",
+      "forced_stop": false,
+      "completed_at": "2026-12-09T23:05:42.232234+00:00"
+    },
+    "rtsp-reconnect": {
+      "source_id": "rtsp-local",
+      "request": {
+        "source_id": "rtsp-local",
+        "settings": {
+          "classes": [
+            "person",
+            "backpack",
+            "laptop",
+            "suitcase"
+          ],
+          "confidence": 0.35,
+          "tracker": "bytetrack",
+          "backend": "yolo",
+          "motion": {
+            "min_displacement_px": 25.0,
+            "window_frames": 15
+          },
+          "features": {
+            "enabled": true,
+            "pose_model": "yolo11n-pose.pt",
+            "pose_confidence": 0.25,
+            "keypoint_confidence": 0.5,
+            "sample_hz": 10.0,
+            "history_s": 3.0,
+            "max_gap_s": 0.5,
+            "target_classes": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ]
+          }
+        },
+        "device": "mps",
+        "capture_width": 640,
+        "capture_height": 480,
+        "preview_max_edge": 960,
+        "jpeg_quality": 75,
+        "max_frame_age_s": 0.75,
+        "open_timeout_s": 3.0,
+        "read_timeout_s": 1.5,
+        "reconnect_min_s": 0.25,
+        "reconnect_max_s": 5.0
+      },
+      "client_platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "opencv": "5.1.0",
+      "frames_received": 148,
+      "measured_stream_s": 24.133,
+      "delivered_fps": 6.091,
+      "startup_s": 5.547,
+      "sequence_span": [
+        1,
+        150
+      ],
+      "frame_id_span": [
+        49,
+        323
+      ],
+      "connections": [
+        1,
+        2
+      ],
+      "states_seen": [
+        "connecting",
+        "reconnecting",
+        "starting",
+        "streaming"
+      ],
+      "sizes_original_then_preview": [
+        [
+          640,
+          480,
+          640,
+          480
+        ]
+      ],
+      "delivery_skipped": 2,
+      "detections_received": 294,
+      "poses_received": 222,
+      "feature_frames_received": 112,
+      "ready_candidate_rows": 0,
+      "decode_p95_ms": 1.6559588257223368,
+      "received_pipeline_p95_ms": 46.31120804697275,
+      "slow_client_s": 0.0,
+      "server": {
+        "id": "3ec9810731fc",
+        "source_id": "rtsp-local",
+        "status": "streaming",
+        "connection_id": 2,
+        "error_code": null,
+        "stale": false,
+        "has_frame": true,
+        "forced_stop": false,
+        "metrics": {
+          "captured_frames": 325,
+          "processed_frames": 151,
+          "inferred_frames": 153,
+          "dropped_capture_frames": 171,
+          "dropped_stale_frames": 2,
+          "dropped_output_frames": 0,
+          "read_failures": 3,
+          "reconnects": 3,
+          "capture_fps": 10.690936004882824,
+          "processing_fps": 4.967173881705884,
+          "pipeline_latency_ms": 36.42174997366965,
+          "pipeline_p95_ms": 42.405791115015745,
+          "last_frame_age_ms": 90.48220794647932,
+          "ack_samples": 148,
+          "ack_latency_ms": 97.47508401051164,
+          "ack_p95_ms": 84.06500006094575
+        }
+      },
+      "latency_definition": "OpenCV read-return to client JPEG decode and ACK arrival at server; excludes camera sensor/driver/decoder buffering and display scanout",
+      "images_saved": false,
+      "outage_check": {
+        "connection_before": 1,
+        "state_on_loss": "reconnecting",
+        "has_frame_on_loss": false,
+        "loss_detection_s": 0.1079233749769628,
+        "connection_after": 2,
+        "recovery_to_fresh_frame_s": 3.8719184580259025,
+        "read_failures": 3,
+        "reconnects": 3
+      },
+      "stop_status": "stopped",
+      "forced_stop": false,
+      "completed_at": "2026-12-09T23:07:02.375228+00:00"
+    }
+  },
+  "images_saved": false,
+  "latency_origin": "opencv_read_return",
+  "sensor_to_display_measured": false,
+  "webcam": {
+    "status": "blocked_by_macos_camera_permission",
+    "recording_saved": false,
+    "attempt": "Real AVFoundation open was not authorized; worker retried for 15 s and probe timed out, then stopped cleanly"
+  }
+}

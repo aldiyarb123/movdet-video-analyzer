@@ -23,6 +23,9 @@ from src.reporting.export import TrackReport, build_report, export_csv_report
 from .config import ALLOWED_CONTENT_TYPES, ALLOWED_EXTENSIONS, Settings
 from .jobs import JobManager, video_metadata
 from .schemas import TERMINAL, AnalysisSettings, Health, Job, JobList, JobStatus, TracksResponse
+from .camera_api import camera_router
+from .camera_models import load_camera_sources
+from .cameras import CameraManager
 
 CHUNK = 1024 * 1024
 
@@ -47,14 +50,18 @@ def parse_settings(raw: str | None) -> AnalysisSettings:
         raise HTTPException(422, f"Invalid settings: {problems}")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, camera_manager: CameraManager | None = None) -> FastAPI:
     settings = settings or Settings()
     manager = JobManager(settings.data_dir, settings.processor)
+    cameras = camera_manager or CameraManager(load_camera_sources(settings.camera_sources_path))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        yield
-        manager.shutdown()
+        try:
+            yield
+        finally:
+            await asyncio.to_thread(cameras.shutdown)
+            await asyncio.to_thread(manager.shutdown)
 
     app = FastAPI(
         title="MotionScope API",
@@ -64,6 +71,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.manager = manager
     app.state.settings = settings
+    app.state.cameras = cameras
+    app.include_router(camera_router(cameras, settings))
 
     def get_job(job_id: str) -> Job:
         job = manager.get(job_id)

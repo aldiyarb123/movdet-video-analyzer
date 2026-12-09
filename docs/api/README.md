@@ -21,6 +21,11 @@ python -m src.backend.export_openapi docs/api/openapi.json   # regenerate after 
 | `GET /api/jobs/{id}/features` | Complete pose/interaction NDJSON cache for jobs created with features enabled | DIP-52 |
 | `GET /api/jobs/{id}/report.json` · `report.csv` | Export in `docs/schemas/export-report.schema.json` | FR-11 |
 | `GET /api/jobs/{id}/tracks/{tid}/crop?index=0` · `clip` | Artefacts of a moving track | FR-07, FR-08 |
+| `GET /api/cameras/sources` | Configured source IDs/kinds/labels; private RTSP URLs are omitted | DIP-56 |
+| `POST /api/cameras` | Start the single webcam/RTSP worker (201); unknown source 404, active camera 409 | DIP-56 |
+| `GET /api/cameras` · `GET /api/cameras/{id}` | Recent sessions and live status/metrics | DIP-56 |
+| `POST /api/cameras/{id}/stop` | Idempotent stop and cleanup | DIP-56 |
+| `WS /api/cameras/{id}/stream` | Atomic JPEG + observations, status heartbeats and frame acknowledgements | DIP-56 |
 
 Errors return `{"detail": "<readable message>"}`: 400 empty file, 413 too large, 415 wrong type, 422 invalid settings or unreadable video, 404 unknown job, 409 results not ready.
 
@@ -34,3 +39,9 @@ one selected laptop/backpack/suitcase target. After `done`, `/features` returns
 Missing/disabled caches return 404; results from jobs that are not `done` return
 409. Stub/MOG2 feature requests return 422. The settings and output contract are
 described in [DIP-52](../action-anticipation/dip-52.md).
+
+Camera processing always uses YOLO and is independent of `MOVDET_PROCESSOR` and
+the finite file-job queue. Install the ML dependencies for live processing. The
+source registry, frame/ACK contract, freshness rules, viewer scaling and latency
+probe are described in [DIP-56](../action-anticipation/dip-56.md). WebSockets are
+documented there because OpenAPI describes HTTP routes only.
