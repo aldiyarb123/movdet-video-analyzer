@@ -2,6 +2,12 @@
 
 This repository must show continuous, traceable work by each team member. These rules follow the committee's Git requirements.
 
+## Working language
+
+Write all project deliverables in **English**: YouTrack issue titles, descriptions
+and acceptance criteria; documentation and defense materials; code comments;
+commit messages and pull request descriptions. Team discussion may use Russian.
+
 ## Accounts and access
 
 - Every member commits with **their own account** and real author details. No shared accounts.
