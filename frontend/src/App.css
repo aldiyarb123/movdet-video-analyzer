@@ -267,8 +267,58 @@ select {
   }
 }
 
-/* DIP-18: Results viewer navigation */
-.viewerNavigation {
-  max-width: 280px;
+/* DIP-48: Recent jobs */
+.historyCard {
   margin-top: 24px;
+  min-height: auto;
+}
+
+.historyHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.historyHeading h2 {
+  margin: 0;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2563eb;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.historyTable {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.historyTable th,
+.historyTable td {
+  padding: 8px 6px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.historyTable th {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.historyTable .fileCell {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.historyTable tr.lastJob {
+  background: #eff6ff;
 }
