@@ -578,3 +578,13 @@ select {
 .candidates dd {
   margin: 3px 0 0 12px;
 }
+
+.forecastNow {
+  margin-top: 22px;
+}
+
+.alertGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 0 14px;
+}

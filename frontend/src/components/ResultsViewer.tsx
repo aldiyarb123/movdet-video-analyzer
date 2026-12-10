@@ -14,7 +14,13 @@ import {
   type Track,
   type TracksResponse,
 } from "../api/jobs";
-import ForecastSummaryPanel from "./aa/ForecastSummaryPanel";
+import { alertEpisodes, alertsAt, saveAlerts } from "../api/aa/alerts";
+import { loadForecastForm, saveForecastForm } from "../api/aa/forecastSettings";
+import { getJobForecasts, type ForecastAction, type ForecastFrame, type ForecastOutput } from "../api/aa/forecasts";
+import AlertCard from "./aa/AlertCard";
+import CandidatesPanel from "./aa/CandidatesPanel";
+import { highlightsByFrame } from "./aa/forecastHighlights";
+import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSummaryPanel";
 import { frameAtTime } from "./overlayGeometry";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
 import "./ResultsViewer.css";
@@ -93,6 +99,54 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   }, [jobId, isDone, tracksAttempt]);
 
   const isEmpty = tracks !== null && tracks.tracks.length === 0;
+
+  // DIP-61: forecasts of a finished anticipation job, shown on the recording.
+  const anticipationOn = job?.settings.anticipation?.enabled === true;
+  const [forecasts, setForecasts] = useState<ForecastOutput | null>(null);
+  const [forecastError, setForecastError] = useState<ForecastLoadError | null>(null);
+  const [displayActions, setDisplayActions] = useState<ForecastAction[]>(() => loadForecastForm("file").displayActions);
+
+  useEffect(() => {
+    if (!isDone || !anticipationOn) return;
+    let active = true;
+    getJobForecasts(jobId).then(
+      (output) => {
+        if (!active) return;
+        setForecasts(output);
+        // Mock alert history (DIP-60 pending): every episode of this finished job.
+        void saveAlerts(alertEpisodes(output.frames.flatMap((frame) => frame.forecasts)));
+      },
+      (err: unknown) => {
+        if (!active) return;
+        const missing = err instanceof ApiError && err.status === 404;
+        setForecastError({ text: err instanceof Error ? err.message : "Forecasts unavailable.", missing });
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [jobId, isDone, anticipationOn]);
+
+  const actionSet = useMemo(() => new Set(displayActions), [displayActions]);
+  const forecastRecords = useMemo(() => (forecasts?.frames ?? []).flatMap((frame) => frame.forecasts), [forecasts]);
+  const forecastHighlights = useMemo(() => highlightsByFrame(forecasts?.frames ?? [], actionSet), [forecasts, actionSet]);
+  const currentTime = tracks && tracks.fps > 0 ? currentFrame / tracks.fps : 0;
+  // Only forecasts observed up to the current time; seeking never reveals later ones.
+  const activeAlerts = useMemo(
+    () => alertsAt(forecastRecords, currentTime).filter((alert) => actionSet.has(alert.action)),
+    [forecastRecords, currentTime, actionSet]
+  );
+  const sampledFrame = useMemo(() => latestFrameAtOrBefore(forecasts?.frames ?? [], currentFrame), [forecasts, currentFrame]);
+
+  function toggleDisplayAction(action: ForecastAction) {
+    const next = displayActions.includes(action) ? displayActions.filter((a) => a !== action) : [...displayActions, action];
+    setDisplayActions(next);
+    saveForecastForm("file", { ...loadForecastForm("file"), displayActions: next });
+  }
+
+  function seekToTime(seconds: number) {
+    if (tracks) playerRef.current?.seekToFrame(frameAtTime(seconds, tracks.fps, tracks.frames));
+  }
 
   // Explain empty results when the backend runs the stub processor.
   useEffect(() => {
@@ -271,6 +325,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 selectedTrackId={selectedTrackId}
                 showOverlay={showOverlay}
                 onFrameChange={onFrameChange}
+                forecastHighlights={forecastHighlights}
                 onVideoError={() => setVideoError(true)}
               />
             )}
@@ -351,12 +406,56 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
         </div>
       )}
 
-      {isDone && job?.settings.anticipation?.enabled && (
+      {isDone && anticipationOn && forecasts && (
+        <section className="resultsCard forecastNow">
+          <h2>Forecasts at {currentTime.toFixed(2)} s</h2>
+          <p className="hint">
+            Only forecasts observed up to this moment. Boxes are highlighted on the frame where a forecast was issued;
+            an alert ends when its horizon passes and never means the action happened.
+          </p>
+          {activeAlerts.length === 0 && <p className="emptyText">No active forecast alerts at this moment.</p>}
+          <div className="alertGrid">
+            {activeAlerts.map((alert) => (
+              <AlertCard key={alert.alert_id} alert={alert} onSeek={seekToTime} />
+            ))}
+          </div>
+          <h3 className="subheading">Latest sampled candidates</h3>
+          <CandidatesPanel
+            frameState={sampledFrame?.state ?? null}
+            frameId={sampledFrame?.frame_id ?? null}
+            observationTime={sampledFrame?.timestamp_s ?? null}
+            forecasts={sampledFrame?.forecasts ?? []}
+            actions={actionSet}
+          />
+        </section>
+      )}
+
+      {isDone && anticipationOn && (
         <ForecastSummaryPanel
-          jobId={jobId}
-          onSeekTime={(seconds) => tracks && playerRef.current?.seekToFrame(frameAtTime(seconds, tracks.fps, tracks.frames))}
+          output={forecasts}
+          error={forecastError}
+          actions={displayActions}
+          onToggleAction={toggleDisplayAction}
+          onSeekTime={seekToTime}
         />
       )}
     </div>
   );
+}
+
+/** Latest sampled forecast frame at or before a video frame (frames are in order). */
+function latestFrameAtOrBefore(frames: readonly ForecastFrame[], frameId: number): ForecastFrame | null {
+  let low = 0;
+  let high = frames.length - 1;
+  let found: ForecastFrame | null = null;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (frames[mid].frame_id <= frameId) {
+      found = frames[mid];
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return found;
 }

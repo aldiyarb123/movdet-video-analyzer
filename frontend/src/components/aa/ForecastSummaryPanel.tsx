@@ -1,21 +1,29 @@
 // DIP-55: read-only summary of a finished job's forecasts (GET /api/jobs/{id}/forecasts).
 // no_event and insufficient_data are separate; scores are never shown as percentages.
+// DIP-61: the results viewer loads the output and owns the action display filter.
 
-import { useEffect, useMemo, useState } from "react";
-import { loadForecastForm, saveForecastForm, ACTIONS } from "../../api/aa/forecastSettings";
+import { useMemo } from "react";
+import { ACTIONS } from "../../api/aa/forecastSettings";
 import {
   describeQuality,
   describeScore,
-  getJobForecasts,
   summarizeForecasts,
   type ForecastAction,
   type ForecastOutput,
   type ForecastState,
 } from "../../api/aa/forecasts";
-import { ApiError } from "../../api/http";
+
+export interface ForecastLoadError {
+  text: string;
+  /** 404: anticipation disabled or no output, not a failure. */
+  missing: boolean;
+}
 
 interface ForecastSummaryPanelProps {
-  jobId: string;
+  output: ForecastOutput | null;
+  error: ForecastLoadError | null;
+  actions: readonly ForecastAction[];
+  onToggleAction: (action: ForecastAction) => void;
   onSeekTime?: (seconds: number) => void;
 }
 
@@ -29,33 +37,8 @@ const STATE_TEXT: Record<ForecastState, string> = {
 
 const MAX_EVENTS = 50;
 
-export default function ForecastSummaryPanel({ jobId, onSeekTime }: ForecastSummaryPanelProps) {
-  const [output, setOutput] = useState<ForecastOutput | null>(null);
-  const [error, setError] = useState<{ text: string; missing: boolean } | null>(null);
-  const [actions, setActions] = useState<ForecastAction[]>(() => loadForecastForm("file").displayActions);
-
-  useEffect(() => {
-    let active = true;
-    getJobForecasts(jobId).then(
-      (data) => active && setOutput(data),
-      (err: unknown) => {
-        if (!active) return;
-        const missing = err instanceof ApiError && err.status === 404;
-        setError({ text: err instanceof Error ? err.message : "Forecasts unavailable.", missing });
-      }
-    );
-    return () => {
-      active = false;
-    };
-  }, [jobId]);
-
+export default function ForecastSummaryPanel({ output, error, actions, onToggleAction, onSeekTime }: ForecastSummaryPanelProps) {
   const summary = useMemo(() => (output ? summarizeForecasts(output, new Set(actions)) : null), [output, actions]);
-
-  function toggleAction(action: ForecastAction) {
-    const next = actions.includes(action) ? actions.filter((a) => a !== action) : [...actions, action];
-    setActions(next);
-    saveForecastForm("file", { ...loadForecastForm("file"), displayActions: next });
-  }
 
   return (
     <section className="resultsCard forecastSummary">
@@ -87,7 +70,7 @@ export default function ForecastSummaryPanel({ jobId, onSeekTime }: ForecastSumm
             <span className="fieldLabel">Show (display filter):</span>
             {ACTIONS.map((action) => (
               <label key={action} className="checkChip">
-                <input type="checkbox" checked={actions.includes(action)} onChange={() => toggleAction(action)} />
+                <input type="checkbox" checked={actions.includes(action)} onChange={() => onToggleAction(action)} />
                 {action}
               </label>
             ))}

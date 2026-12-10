@@ -4,6 +4,7 @@
 
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import type { TracksResponse } from "../api/jobs";
+import type { Highlight } from "./aa/forecastHighlights";
 import {
   buildFrameIndex,
   containRect,
@@ -27,7 +28,11 @@ interface TrackOverlayPlayerProps {
   onVideoError?: () => void;
   /** ArrowLeft/ArrowRight step one frame (Shift: ten) while focus is not in a form field. */
   keyboardShortcuts?: boolean;
+  /** DIP-61: forecast highlights by frame_id and track ID, shown only on the issuing frame. */
+  forecastHighlights?: ReadonlyMap<number, ReadonlyMap<number, Highlight>>;
 }
+
+const HIGHLIGHT_COLORS = { pickup: "#f97316", handover: "#e11d48" } as const;
 
 const BIG_STEP = 10;
 
@@ -56,6 +61,7 @@ export default function TrackOverlayPlayer({
   onFrameChange,
   onVideoError,
   keyboardShortcuts = false,
+  forecastHighlights,
 }: TrackOverlayPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -170,11 +176,23 @@ export default function TrackOverlayPlayer({
       if (!visibleTrackIds.has(box.track.id)) continue;
       const rect = sourceBoxToDisplay(box, sourceWidth, sourceHeight, content);
       const selected = box.track.id === selectedTrackId;
-      const color = trackColor(box.track.moving);
+      const highlight = forecastHighlights?.get(frame)?.get(box.track.id);
+      const color = highlight ? HIGHLIGHT_COLORS[highlight.action] : trackColor(box.track.moving);
 
       context.strokeStyle = color;
-      context.lineWidth = selected ? 4 : 2;
+      context.lineWidth = selected || highlight ? 4 : 2;
       context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+      if (highlight) {
+        const text = highlight.label;
+        const width = context.measureText(text).width + 10;
+        const height = fontSize + 8;
+        const below = rect.y + rect.height;
+        const y = below + height <= content.y + content.height ? below : below - height;
+        context.fillStyle = color;
+        context.fillRect(rect.x, y, width, height);
+        context.fillStyle = "#ffffff";
+        context.fillText(text, rect.x + 5, y + height / 2);
+      }
 
       const label = `#${box.track.id} ${box.track.class}`;
       const labelWidth = context.measureText(label).width + 10;
@@ -185,7 +203,7 @@ export default function TrackOverlayPlayer({
       context.fillStyle = "#0f172a";
       context.fillText(label, rect.x + 5, labelY + labelHeight / 2);
     }
-  }, [data.width, data.height, frame, frameIndex, selectedTrackId, showOverlay, stageSize, videoSize, visibleTrackIds]);
+  }, [data.width, data.height, frame, frameIndex, selectedTrackId, showOverlay, stageSize, videoSize, visibleTrackIds, forecastHighlights]);
 
   function toggleFullscreen() {
     const stage = stageRef.current;
