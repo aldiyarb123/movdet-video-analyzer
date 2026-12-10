@@ -1,0 +1,176 @@
+.alertsPage {
+  margin-top: 16px;
+}
+
+.alertFilters {
+  margin-bottom: 22px;
+}
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.filterGrid label,
+.reviewFields label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.alertsPage input:not([type="checkbox"]):not([type="radio"]),
+.alertsPage select,
+.alertsPage textarea {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: normal;
+  background: white;
+  min-width: 0;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.exportPanel {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.alertTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.alertTable th,
+.alertTable td {
+  padding: 9px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.alertTable th {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.alertTable tr.clickable {
+  cursor: pointer;
+}
+
+.alertTable tr.clickable:hover {
+  background: #f8fafc;
+}
+
+.alertLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.alertSide {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.alertSide .resultsCard h2,
+.alertLayout .resultsCard h2 {
+  font-size: 18px;
+  margin-bottom: 10px;
+}
+
+.clipBox {
+  margin-bottom: 18px;
+}
+
+.clipVideo {
+  width: 100%;
+  max-height: 60vh;
+  background: #0f172a;
+  border-radius: 12px;
+}
+
+.clipTimeline {
+  position: relative;
+  height: 14px;
+  margin-top: 10px;
+  border-radius: 7px;
+  background: #dbeafe;
+  overflow: hidden;
+}
+
+.clipBefore {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #e2e8f0;
+}
+
+.clipMarker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: #f97316;
+}
+
+.clipGap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(45deg, #fecaca, #fecaca 4px, #fee2e2 4px, #fee2e2 8px);
+}
+
+.clipCursor {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #0f172a;
+}
+
+.clipLegend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #475569;
+}
+
+.reviewFields {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.reviewHistory {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 950px) {
+  .alertLayout,
+  .reviewFields {
+    grid-template-columns: 1fr;
+  }
+}
