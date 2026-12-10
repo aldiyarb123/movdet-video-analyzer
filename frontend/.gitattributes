@@ -1,0 +1,2 @@
+# Test fixtures compared byte-for-byte by vitest and read by pytest.
+src/api/aa/__fixtures__/*.json text eol=lf
