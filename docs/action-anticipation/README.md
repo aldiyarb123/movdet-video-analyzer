@@ -7,12 +7,16 @@ Documentation and data contracts for the Action Anticipation component.
 - [Event Definitions](event-definitions.md)
 - [Annotation Protocol](annotation-protocol.md)
 - [Evaluation Protocol](evaluation-protocol.md)
+- [Recording to training: team handoff](recording-to-training.md)
+- [GRU training](dip-57.md)
+- [File/camera GRU integration](dip-58.md)
 
 ## Data Schemas
 
 - [Annotation Schema](../schemas/action-anticipation/annotation.schema.json)
 - [Observation Schema](../schemas/action-anticipation/observation.schema.json)
-- [Forecast Schema](../schemas/action-anticipation/forecast.schema.json)
+- [Runtime forecast schema](../schemas/action-anticipation/runtime-forecast.schema.json) — implemented file/camera output
+- [Initial forecast proposal](../schemas/action-anticipation/forecast.schema.json) — request-oriented examples
 - [Latency Measurement Schema](../schemas/action-anticipation/latency-measurement.schema.json)
 
 ## Tests

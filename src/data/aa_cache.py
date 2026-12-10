@@ -90,6 +90,7 @@ def build_cache(
         "git_commit": git_commit(),
         "config": config,
         "config_hash": config_hash(config),
+        "data_kind": config.get("data_kind", "unverified"),
         "feature_schema": {k: v for k, v in feature_schema.items() if k != "record_type"},
         "normalisation": masked_train_normalisation(windows),
         "splits": splits,

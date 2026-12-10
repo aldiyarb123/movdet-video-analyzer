@@ -72,8 +72,8 @@ def test_run_saves_curves_results_comparison_and_valid_artifact(tmp_path):
     assert len(r["architecture_search"]) == 2  # 1 and 2 layers compared on validation
     assert "not used" in r["test_split"]
 
-    _, manifest = read_artifact(run, "artifact")  # DIP-58 loader: schema, versions, SHA-256
-    assert manifest.purpose == "trained" and manifest.horizons_s == [0.5, 1.0, 2.0]
+    _, manifest = read_artifact(run, "artifact", allow_test_fixture=True)
+    assert manifest.purpose == "test_fixture" and manifest.horizons_s == [0.5, 1.0, 2.0]
     assert manifest.labels == ["none", "pickup", "handover"]
     assert manifest.normalization.fit_split == "train"
     assert set(manifest.thresholds) == {"pickup", "handover"}

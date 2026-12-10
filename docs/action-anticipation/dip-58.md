@@ -1,13 +1,15 @@
 # DIP-58: GRU inference for files and cameras
 
 Issue: [DIP-58](https://movdet-video-analyzer.youtrack.cloud/issue/DIP-58).
-Owner: Aldiyar. Branch: `DIP-58-gru-inference`, based on the camera worker branch.
-The preceding frame/features/camera PRs remain under review; merge them first.
+Owner: Aldiyar. The frame, feature, camera and initial inference PRs are merged.
+The follow-up branch `DIP-58-team-integration` starts from `main` with the merged
+DIP-53 cache, DIP-47 contracts and DIP-57 training implementation.
 
 ## Current delivery
 
 The inference integration, artifact validation, file/API output and live-frame
-metadata are implemented. **The trained DIP-57 model has not been delivered.**
+metadata are implemented. DIP-57 training code is merged and its train/export/runtime
+boundary is tested. **A real-data trained model has not been delivered.**
 This delivery prepares integration and the artifact handoff. No usable prediction
 accuracy or trained end-to-end result is claimed.
 Production forecasts remain disabled by default. Missing weights produce an
@@ -89,7 +91,9 @@ checksum and refuses to replace an existing directory. Loading uses explicit
 `torch.load(..., weights_only=True)` and strict tensor-key/shape checks. Runtime
 feature settings must match the manifest; unavailable devices never silently
 fall back. This format is a proposed integration contract for team review, not
-an assertion that Alikhan has already agreed or trained it.
+an assertion that a model has already been trained on real videos. The merged
+DIP-57 trainer now uses this shared model/exporter directly. See
+[DIP-57](dip-57.md) for data-origin guards and immutable content-based run IDs.
 
 Record detector/pose weight hashes, dependency versions, seed, learning curves,
 validation/calibration evidence and baseline comparison in the referenced training
@@ -152,6 +156,25 @@ to the same JPEG/frame message. Unsampled frames contain no carried-over forecas
 `forecasts=[]`, `anticipation.state=not_sampled`.
 
 ## Forecast contract and handoff to Asylkhan
+
+The implemented wire format is validated by
+[runtime-forecast.schema.json](../schemas/action-anticipation/runtime-forecast.schema.json).
+It covers an individual candidate/horizon forecast and a sampled `forecast_frame`.
+The NDJSON schema/end records and live unsampled/disabled status envelopes are
+separate transport records. The older request-oriented proposal
+[forecast.schema.json](../schemas/action-anticipation/forecast.schema.json) is
+retained for its existing examples; it does not describe runtime output.
+
+| Initial proposal | Implemented runtime |
+|---|---|
+| `source_video_id`, `observation_time` | `source_id`, `observation_time_s` |
+| String `object_track_id`, `participant_track_ids` | Current integer `object_id`, `person_ids`; no future role IDs |
+| Numeric media-time `issued_at` | UTC date-time string `issued_at`; media time stays in `observation_time_s` |
+| Single quality enum | `data_quality` array plus an explicit outcome `state` |
+| Event-only action | `pickup`, `handover`, `none`, or null when unready/expired |
+
+Do not copy numeric media time into the UTC field or treat a proposed request ID
+as a current tracker ID. The viewer must consume the runtime schema and states.
 
 A frame record contains `source_id`, `frame_id`, `timestamp_s`, model version/device,
 quality and timing plus a bounded `forecasts` array. One candidate/horizon record has:
