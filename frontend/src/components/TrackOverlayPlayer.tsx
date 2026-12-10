@@ -1,0 +1,218 @@
+// Video player that draws API track boxes on the frame that is actually shown.
+// Boxes are in original-frame pixels (TracksResponse.width/height); the video is
+// rendered with object-fit: contain, so the overlay follows the letterboxed area.
+
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import type { TracksResponse } from "../api/jobs";
+import {
+  buildFrameIndex,
+  containRect,
+  frameAtTime,
+  sourceBoxToDisplay,
+  timeForFrame,
+} from "./overlayGeometry";
+
+export interface TrackOverlayPlayerHandle {
+  seekToFrame: (frame: number) => void;
+}
+
+interface TrackOverlayPlayerProps {
+  ref?: Ref<TrackOverlayPlayerHandle>;
+  videoUrl: string;
+  data: TracksResponse;
+  visibleTrackIds: ReadonlySet<number>;
+  selectedTrackId: number | null;
+  showOverlay: boolean;
+  onFrameChange?: (frame: number) => void;
+  onVideoError?: () => void;
+}
+
+const COLORS = { moving: "#22c55e", stationary: "#f59e0b", unknown: "#94a3b8" };
+
+function trackColor(moving: boolean | null): string {
+  if (moving === true) return COLORS.moving;
+  if (moving === false) return COLORS.stationary;
+  return COLORS.unknown;
+}
+
+export default function TrackOverlayPlayer({
+  ref,
+  videoUrl,
+  data,
+  visibleTrackIds,
+  selectedTrackId,
+  showOverlay,
+  onFrameChange,
+  onVideoError,
+}: TrackOverlayPlayerProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [frame, setFrame] = useState(0);
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
+  const [videoSize, setVideoSize] = useState({ width: 0, height: 0 });
+
+  const { fps, frames } = data;
+  const lastFrame = Math.max(0, frames - 1);
+  const frameIndex = useMemo(() => buildFrameIndex(data.tracks), [data.tracks]);
+
+  function seekToFrame(target: number) {
+    const video = videoRef.current;
+    if (!video || !(fps > 0)) return;
+    const clamped = Math.min(Math.max(0, Math.round(target)), lastFrame);
+    video.pause();
+    video.currentTime = timeForFrame(clamped, fps);
+    setFrame(clamped);
+  }
+
+  useImperativeHandle(ref, () => ({ seekToFrame }));
+
+  useEffect(() => {
+    onFrameChange?.(frame);
+  }, [frame, onFrameChange]);
+
+  // Follow the presented frame: requestVideoFrameCallback gives the exact media
+  // time of each composited frame; seeked/timeupdate cover other browsers.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    let callbackId: number | null = null;
+    const fromTime = (time: number) => setFrame(frameAtTime(time, fps, frames));
+    const onFrame: VideoFrameRequestCallback = (_now, metadata) => {
+      fromTime(metadata.mediaTime);
+      callbackId = video.requestVideoFrameCallback(onFrame);
+    };
+    const onTime = () => fromTime(video.currentTime);
+
+    if ("requestVideoFrameCallback" in video) {
+      callbackId = video.requestVideoFrameCallback(onFrame);
+    }
+    video.addEventListener("seeked", onTime);
+    video.addEventListener("pause", onTime);
+    video.addEventListener("timeupdate", onTime);
+    return () => {
+      if (callbackId !== null) video.cancelVideoFrameCallback(callbackId);
+      video.removeEventListener("seeked", onTime);
+      video.removeEventListener("pause", onTime);
+      video.removeEventListener("timeupdate", onTime);
+    };
+  }, [fps, frames, videoUrl]);
+
+  // Redraw when the player is resized (window, zoom, fullscreen).
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setStageSize({ width, height });
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+
+    const ratio = window.devicePixelRatio || 1;
+    const cssWidth = stageSize.width;
+    const cssHeight = stageSize.height;
+    canvas.width = Math.round(cssWidth * ratio);
+    canvas.height = Math.round(cssHeight * ratio);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, cssWidth, cssHeight);
+
+    if (!showOverlay || !videoSize.width || !videoSize.height) return;
+
+    // The browser letterboxes using the decoded video size; boxes use the
+    // analysed frame size reported by the API.
+    const content = containRect(cssWidth, cssHeight, videoSize.width, videoSize.height);
+    const sourceWidth = data.width || videoSize.width;
+    const sourceHeight = data.height || videoSize.height;
+    const fontSize = Math.max(11, Math.min(15, content.width / 60));
+    context.font = `600 ${fontSize}px sans-serif`;
+    context.textBaseline = "middle";
+
+    for (const box of frameIndex.get(frame) ?? []) {
+      if (!visibleTrackIds.has(box.track.id)) continue;
+      const rect = sourceBoxToDisplay(box, sourceWidth, sourceHeight, content);
+      const selected = box.track.id === selectedTrackId;
+      const color = trackColor(box.track.moving);
+
+      context.strokeStyle = color;
+      context.lineWidth = selected ? 4 : 2;
+      context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+
+      const label = `#${box.track.id} ${box.track.class}`;
+      const labelWidth = context.measureText(label).width + 10;
+      const labelHeight = fontSize + 8;
+      const labelY = rect.y - labelHeight >= content.y ? rect.y - labelHeight : rect.y;
+      context.fillStyle = color;
+      context.fillRect(rect.x, labelY, labelWidth, labelHeight);
+      context.fillStyle = "#0f172a";
+      context.fillText(label, rect.x + 5, labelY + labelHeight / 2);
+    }
+  }, [data.width, data.height, frame, frameIndex, selectedTrackId, showOverlay, stageSize, videoSize, visibleTrackIds]);
+
+  function toggleFullscreen() {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void stage.requestFullscreen?.();
+  }
+
+  const time = fps > 0 ? frame / fps : 0;
+
+  return (
+    <div className="player">
+      <div className="playerStage" ref={stageRef}>
+        <video
+          ref={videoRef}
+          src={videoUrl}
+          controls
+          controlsList="nofullscreen"
+          disablePictureInPicture
+          playsInline
+          preload="auto"
+          onLoadedMetadata={(event) =>
+            setVideoSize({
+              width: event.currentTarget.videoWidth,
+              height: event.currentTarget.videoHeight,
+            })
+          }
+          onError={onVideoError}
+        />
+        <canvas ref={canvasRef} className="overlayCanvas" />
+      </div>
+
+      <div className="frameControls">
+        <button type="button" onClick={() => seekToFrame(frame - 1)} disabled={frame <= 0}>
+          ◀ Frame
+        </button>
+        <button type="button" onClick={() => seekToFrame(frame + 1)} disabled={frame >= lastFrame}>
+          Frame ▶
+        </button>
+        <span className="frameCounter">
+          Frame {frame} / {lastFrame} · {time.toFixed(2)} s
+        </span>
+        <button type="button" onClick={toggleFullscreen}>
+          Fullscreen
+        </button>
+      </div>
+
+      <input
+        className="videoSeek"
+        type="range"
+        min={0}
+        max={lastFrame}
+        step={1}
+        value={frame}
+        onChange={(event) => seekToFrame(Number(event.target.value))}
+        aria-label="Frame timeline"
+      />
+    </div>
+  );
+}

@@ -1,11 +1,9 @@
 
-import { useState } from "react";
-import {
-  createJob,
-  type AnalysisSettings,
-  type JobResponse,
-} from "./api/jobs";
+import { useEffect, useState } from "react";
+import { createJob, type AnalysisSettings } from "./api/jobs";
+import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
+import { openJob, openUpload, readLastJob, rememberLastJob, useRoute } from "./navigation";
 import "./App.css";
 
 const objectClasses = ["person", "car", "bicycle", "truck", "bus"];
@@ -15,17 +13,20 @@ function App() {
   const [classes, setClasses] = useState<string[]>(["person", "car"]);
   const [confidence, setConfidence] = useState(0.35);
   const [motionThreshold, setMotionThreshold] = useState(25);
-  const [tracker, setTracker] = useState("bytetrack");
+  const [tracker, setTracker] = useState<AnalysisSettings["tracker"]>("bytetrack");
   const [loading, setLoading] = useState(false);
-  const [job, setJob] = useState<JobResponse | null>(null);
   const [error, setError] = useState("");
 
-  // DIP-18: Navigation between upload and results viewer
-  const [page, setPage] = useState<"upload" | "results">("upload");
+  // DIP-48: "#/jobs/<id>" opens a job; the hash survives page reloads.
+  const route = useRoute();
+  const routeJobId = route.page === "job" ? route.jobId : null;
+
+  useEffect(() => {
+    if (routeJobId) rememberLastJob(routeJobId);
+  }, [routeJobId]);
 
   function handleFile(file?: File) {
     setError("");
-    setJob(null);
 
     if (!file) return;
 
@@ -73,11 +74,10 @@ function App() {
 
     setLoading(true);
     setError("");
-    setJob(null);
 
     try {
-      const result = await createJob(video, settings);
-      setJob(result);
+      const job = await createJob(video, settings);
+      openJob(job.id);
     } catch (err) {
       setError(
         err instanceof Error
@@ -89,20 +89,22 @@ function App() {
     }
   }
 
-  // DIP-18: Results viewer screen
-  if (page === "results") {
+  // DIP-48: Results of one job
+  if (route.page === "job") {
     return (
       <div className="app">
         <header className="header">
           <div className="logo">▣ MotionScope</div>
           <span className="headerTag">
-            Results Viewer · DIP-18
+            Results Viewer · DIP-48
           </span>
         </header>
 
         <main className="container">
           <ResultsViewer
-            onBack={() => setPage("upload")}
+            key={route.jobId}
+            jobId={route.jobId}
+            onBack={openUpload}
           />
         </main>
       </div>
@@ -271,7 +273,7 @@ function App() {
               id="tracker"
               value={tracker}
               onChange={(event) =>
-                setTracker(event.target.value)
+                setTracker(event.target.value as AnalysisSettings["tracker"])
               }
             >
               <option value="bytetrack">
@@ -309,37 +311,7 @@ function App() {
           </div>
         )}
 
-        {job && (
-          <div
-            className="message successMessage"
-            role="status"
-          >
-            <strong>
-              Analysis job created successfully
-            </strong>
-
-            <p>Job ID: {job.id}</p>
-            <p>Status: {job.status}</p>
-
-            <p>
-              Progress:{" "}
-              {typeof job.progress === "number"
-                ? `${Math.round(job.progress * 100)}%`
-                : "Not available"}
-            </p>
-          </div>
-        )}
-
-        {/* DIP-18: Navigation to Results Viewer */}
-        <div className="viewerNavigation">
-          <button
-            type="button"
-            className="primaryButton"
-            onClick={() => setPage("results")}
-          >
-            Open Results Viewer →
-          </button>
-        </div>
+        <JobHistory lastJobId={readLastJob()} onOpen={openJob} />
 
         <p className="footerNote">
           MotionScope Diploma Project · Frontend
