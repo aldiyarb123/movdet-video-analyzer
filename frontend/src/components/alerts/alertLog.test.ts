@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import type { ClipInfo } from "../../api/aa/alerts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { listAlerts, type ClipInfo } from "../../api/aa/alerts";
 import { alertFixture } from "../../test/alertFixtures";
 import { parseRoute } from "../../navigation";
 import {
@@ -10,6 +10,7 @@ import {
   queryFromFilters,
   timezoneLabel,
 } from "./alertFilters";
+import { firstIssue } from "./alertFormat";
 import { forecastMomentInClip, sourceTimeAt } from "./clipTiming";
 
 describe("filters <-> URL", () => {
@@ -92,5 +93,51 @@ describe("forecast moment in the clip", () => {
 
   it("maps a clip position back to source time", () => {
     expect(sourceTimeAt(clip({ start_s: 10, fps: 10 }), 0.35)).toBeCloseTo(10.3);
+  });
+});
+
+describe("immutable first issue (AC3)", () => {
+  it("refreshing an alert with later observations keeps the shown issue time, frame and score", () => {
+    const before = alertFixture();
+    const after = alertFixture({
+      last_forecast: { ...before.last_forecast, observation_time_s: 9.9, frame_id: 99, score: 0.99 },
+      forecast_count: 12,
+      peak_score: 0.99,
+      updated_at: "2026-12-10T12:00:00+00:00",
+      confirmation: { status: "confirmed", revision: 3, reviewed_at: "2026-12-10T12:00:00+00:00", reviewer: "P2", note: null },
+    });
+    expect(firstIssue(after)).toEqual(firstIssue(before));
+    expect(firstIssue(after)).toEqual({
+      issuedAt: "2026-12-10T10:00:00+00:00", observationTimeS: 2.4, frameId: 24, score: 0.81, threshold: 0.7, horizonS: 1,
+    });
+  });
+
+  it("seeking the clip changes only the playback position, not the forecast moment", () => {
+    const alert = alertFixture();
+    const moment = forecastMomentInClip(alert.clip, alert.forecast.observation_time_s);
+    for (const position of [0, 1.7, 6.3]) {
+      expect(sourceTimeAt(alert.clip, position)).not.toBeNull();
+      expect(forecastMomentInClip(alert.clip, alert.forecast.observation_time_s)).toEqual(moment);
+    }
+    expect(alert.forecast.observation_time_s).toBe(2.4);
+  });
+});
+
+describe("pagination", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("requests the next page with the same filters and the cursor", async () => {
+    const page = (cursor: string | null) =>
+      new Response(JSON.stringify({ schema_version: "alerts-v1", alerts: [alertFixture()], next_cursor: cursor }));
+    const fetchMock = vi.fn().mockResolvedValueOnce(page("c2")).mockResolvedValueOnce(page(null));
+    vi.stubGlobal("fetch", fetchMock);
+    const filters = filtersFromQuery("action=pickup&since=2026-12-10T09%3A00%3A00%2B05%3A00");
+    const first = await listAlerts(filters, 50);
+    const second = await listAlerts(filters, 50, first.next_cursor);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([
+      "/api/alerts?action=pickup&since=2026-12-10T09%3A00%3A00%2B05%3A00&limit=50",
+      "/api/alerts?action=pickup&since=2026-12-10T09%3A00%3A00%2B05%3A00&limit=50&cursor=c2",
+    ]);
+    expect(second.next_cursor).toBeNull();
   });
 });
