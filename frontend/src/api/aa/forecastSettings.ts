@@ -192,6 +192,59 @@ export function saveForecastForm(source: ForecastSource, form: ForecastForm): vo
   }
 }
 
+const BASE_KEY = "motionscope.analysisSettings";
+const SOURCE_KEY = "motionscope.forecastSource";
+
+/** Detector settings of the upload form (classes, confidence, tracker, motion). */
+export function loadAnalysisBase(): AnalysisSettingsInput | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(BASE_KEY) ?? "null");
+    if (typeof raw !== "object" || raw === null) return null;
+    const value = raw as Partial<AnalysisSettingsInput>;
+    if (!Array.isArray(value.classes) || typeof value.confidence !== "number" || !value.motion) return null;
+    return {
+      classes: value.classes.filter((name): name is string => typeof name === "string"),
+      confidence: value.confidence,
+      tracker: value.tracker === "botsort" ? "botsort" : "bytetrack",
+      motion: value.motion,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveAnalysisBase(settings: AnalysisSettingsInput): void {
+  const { classes, confidence, tracker, motion } = settings;
+  try {
+    localStorage.setItem(BASE_KEY, JSON.stringify({ classes, confidence, tracker, motion }));
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
+/** Store a job's settings so the upload form opens with them (reuse). */
+export function reuseSettings(settings: AnalysisSettings): void {
+  saveAnalysisBase(settings);
+  saveForecastForm("file", formFromSettings(settings, loadForecastForm("file")));
+  saveForecastSource("file");
+}
+
+export function loadForecastSource(): ForecastSource {
+  try {
+    return localStorage.getItem(SOURCE_KEY) === "camera" ? "camera" : "file";
+  } catch {
+    return "file";
+  }
+}
+
+export function saveForecastSource(source: ForecastSource): void {
+  try {
+    localStorage.setItem(SOURCE_KEY, source);
+  } catch {
+    // Ignore unavailable storage.
+  }
+}
+
 const CODE_MESSAGES: Record<string, string> = {
   model_not_found: "No trained GRU model is installed on the server. Turn forecasting off or install the DIP-57 artifact.",
   invalid_model_id: "The model ID is not a configured model directory.",
@@ -208,6 +261,10 @@ const CODE_MESSAGES: Record<string, string> = {
   inference_failed: "GRU inference failed on the selected device.",
   worker_start_failed: "The camera worker could not start.",
   jpeg_encoding_failed: "The camera frame could not be encoded.",
+  source_unavailable: "The camera source cannot be opened or read (no device or stream); the worker keeps retrying.",
+  capture_worker_stopped: "The camera capture worker stopped.",
+  worker_channel_closed: "The camera worker connection closed.",
+  worker_exited: "The camera worker exited.",
 };
 
 export function describeCode(code: string): string {
