@@ -184,4 +184,9 @@ The current integration step exposes causal per-frame observations while preserv
 the existing track/report API. See [DIP-49: implementation and run commands](docs/action-anticipation/dip-49.md)
 and [team tasks, handoffs and starter prompts](docs/action-anticipation/team-start.md).
 The next step adds [DIP-52: pose, interaction features and cache/API export](docs/action-anticipation/dip-52.md).
-Action training and live-camera integration follow in their respective YouTrack tasks.
+[DIP-56: webcam/RTSP worker](docs/action-anticipation/dip-56.md) adds an isolated live
+source, bounded latest-frame buffers, reconnects and matched JPEG/overlay WebSocket
+messages. Run the documented probe to measure delivery without saving footage.
+[DIP-58: GRU integration and training artifact handoff](docs/action-anticipation/dip-58.md)
+adds opt-in file/camera forecasts with strict model validation and explicit quality
+states. A trained DIP-57 artifact is required; no trained GRU is bundled.

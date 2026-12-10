@@ -6,6 +6,181 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/cameras/sources": {
+      "get": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Sources",
+        "description": "Public source IDs/labels only; URLs and credentials remain server-side.",
+        "operationId": "sources_api_cameras_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraSources"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cameras": {
+      "get": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "History",
+        "operationId": "history_api_cameras_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraList"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Start",
+        "operationId": "start_api_cameras_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CameraStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown configured source"
+          },
+          "503": {
+            "description": "GRU artifact or selected inference device unavailable"
+          },
+          "409": {
+            "description": "A camera is already active"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cameras/{camera_id}": {
+      "get": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Status",
+        "operationId": "status_api_cameras__camera_id__get",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/cameras/{camera_id}/stop": {
+      "post": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Stop",
+        "operationId": "stop_api_cameras__camera_id__stop_post",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -20,6 +195,30 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/anticipation/models": {
+      "get": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Anticipation Models",
+        "description": "Installed artifact metadata, without private paths or eager weight loading.",
+        "operationId": "anticipation_models_api_anticipation_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Anticipation Models Api Anticipation Models Get"
                 }
               }
             }
@@ -81,6 +280,9 @@
           },
           "415": {
             "description": "Unsupported file type"
+          },
+          "503": {
+            "description": "GRU artifact or selected inference device unavailable"
           },
           "422": {
             "description": "Invalid settings or unreadable video"
@@ -372,6 +574,48 @@
         }
       }
     },
+    "/api/jobs/{job_id}/forecasts": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Job Forecasts",
+        "description": "DIP-58: schema, causal forecast frames and a complete end record.",
+        "operationId": "job_forecasts_api_jobs__job_id__forecasts_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job or forecast output not found"
+          },
+          "409": {
+            "description": "Job has not completed successfully"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/report.json": {
       "get": {
         "tags": [
@@ -597,12 +841,55 @@
           },
           "features": {
             "$ref": "#/components/schemas/FeatureSettings"
+          },
+          "anticipation": {
+            "$ref": "#/components/schemas/AnticipationSettings"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "AnalysisSettings",
         "description": "FR-02: analysis settings. Omitted fields get defaults; out-of-range values are rejected."
+      },
+      "AnticipationSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "model_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "title": "Model Id",
+            "default": "action-gru-v1"
+          },
+          "device": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "mps",
+              "cuda:0"
+            ],
+            "title": "Device",
+            "default": "cpu"
+          },
+          "horizons_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Horizons S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AnticipationSettings",
+        "description": "DIP-58: only installed model IDs; no client-supplied paths or test weights."
       },
       "Body_create_job_api_jobs_post": {
         "properties": {
@@ -629,6 +916,344 @@
           "video"
         ],
         "title": "Body_create_job_api_jobs_post"
+      },
+      "CameraList": {
+        "properties": {
+          "cameras": {
+            "items": {
+              "$ref": "#/components/schemas/CameraStatus"
+            },
+            "type": "array",
+            "title": "Cameras"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cameras"
+        ],
+        "title": "CameraList"
+      },
+      "CameraMetrics": {
+        "properties": {
+          "captured_frames": {
+            "type": "integer",
+            "title": "Captured Frames",
+            "default": 0
+          },
+          "processed_frames": {
+            "type": "integer",
+            "title": "Processed Frames",
+            "default": 0
+          },
+          "inferred_frames": {
+            "type": "integer",
+            "title": "Inferred Frames",
+            "default": 0
+          },
+          "dropped_capture_frames": {
+            "type": "integer",
+            "title": "Dropped Capture Frames",
+            "default": 0
+          },
+          "dropped_stale_frames": {
+            "type": "integer",
+            "title": "Dropped Stale Frames",
+            "default": 0
+          },
+          "dropped_output_frames": {
+            "type": "integer",
+            "title": "Dropped Output Frames",
+            "default": 0
+          },
+          "read_failures": {
+            "type": "integer",
+            "title": "Read Failures",
+            "default": 0
+          },
+          "reconnects": {
+            "type": "integer",
+            "title": "Reconnects",
+            "default": 0
+          },
+          "capture_fps": {
+            "type": "number",
+            "title": "Capture Fps",
+            "default": 0.0
+          },
+          "processing_fps": {
+            "type": "number",
+            "title": "Processing Fps",
+            "default": 0.0
+          },
+          "pipeline_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Latency Ms"
+          },
+          "pipeline_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline P95 Ms"
+          },
+          "last_frame_age_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Frame Age Ms"
+          },
+          "ack_samples": {
+            "type": "integer",
+            "title": "Ack Samples",
+            "default": 0
+          },
+          "ack_latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ack Latency Ms"
+          },
+          "ack_p95_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ack P95 Ms"
+          }
+        },
+        "type": "object",
+        "title": "CameraMetrics"
+      },
+      "CameraSourceInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "webcam",
+              "rtsp"
+            ],
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "label"
+        ],
+        "title": "CameraSourceInfo"
+      },
+      "CameraSources": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CameraSourceInfo"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "title": "CameraSources"
+      },
+      "CameraStart": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.-]+$",
+            "title": "Source Id"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/AnalysisSettings"
+          },
+          "device": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "mps",
+              "cuda:0"
+            ],
+            "title": "Device",
+            "default": "cpu"
+          },
+          "capture_width": {
+            "type": "integer",
+            "maximum": 3840.0,
+            "minimum": 160.0,
+            "title": "Capture Width",
+            "default": 640
+          },
+          "capture_height": {
+            "type": "integer",
+            "maximum": 2160.0,
+            "minimum": 120.0,
+            "title": "Capture Height",
+            "default": 480
+          },
+          "preview_max_edge": {
+            "type": "integer",
+            "maximum": 1920.0,
+            "minimum": 160.0,
+            "title": "Preview Max Edge",
+            "default": 960
+          },
+          "jpeg_quality": {
+            "type": "integer",
+            "maximum": 95.0,
+            "minimum": 30.0,
+            "title": "Jpeg Quality",
+            "default": 75
+          },
+          "max_frame_age_s": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.1,
+            "title": "Max Frame Age S",
+            "default": 0.75
+          },
+          "open_timeout_s": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.1,
+            "title": "Open Timeout S",
+            "default": 3.0
+          },
+          "read_timeout_s": {
+            "type": "number",
+            "maximum": 10.0,
+            "minimum": 0.1,
+            "title": "Read Timeout S",
+            "default": 1.5
+          },
+          "reconnect_min_s": {
+            "type": "number",
+            "maximum": 5.0,
+            "minimum": 0.05,
+            "title": "Reconnect Min S",
+            "default": 0.25
+          },
+          "reconnect_max_s": {
+            "type": "number",
+            "maximum": 30.0,
+            "minimum": 0.1,
+            "title": "Reconnect Max S",
+            "default": 5.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_id"
+        ],
+        "title": "CameraStart"
+      },
+      "CameraStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "connecting",
+              "streaming",
+              "reconnecting",
+              "stopping",
+              "stopped",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "connection_id": {
+            "type": "integer",
+            "title": "Connection Id",
+            "default": 0
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": true
+          },
+          "has_frame": {
+            "type": "boolean",
+            "title": "Has Frame",
+            "default": false
+          },
+          "forced_stop": {
+            "type": "boolean",
+            "title": "Forced Stop",
+            "default": false
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CameraStart"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/CameraMetrics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_id",
+          "status",
+          "settings"
+        ],
+        "title": "CameraStatus"
       },
       "FeatureSettings": {
         "properties": {

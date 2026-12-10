@@ -20,7 +20,7 @@ COPY requirements.txt requirements-ml.txt ./
 RUN pip install -r requirements.txt -r requirements-ml.txt
 
 # Download the model weights at build time, so analysis needs no network (NFR-03)
-RUN python -c "from ultralytics import YOLO; YOLO('yolo11n.pt')"
+RUN python -c "from ultralytics import YOLO; YOLO('yolo11n.pt'); YOLO('yolo11n-pose.pt')"
 
 COPY src ./src
 COPY config ./config
