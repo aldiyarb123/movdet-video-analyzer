@@ -14,7 +14,14 @@ import {
   type Track,
   type TracksResponse,
 } from "../api/jobs";
-import ForecastSummaryPanel from "./aa/ForecastSummaryPanel";
+import { loadForecastForm, saveForecastForm } from "../api/aa/forecastSettings";
+import { getJobForecasts, type ForecastAction, type ForecastFrame, type ForecastOutput } from "../api/aa/forecasts";
+import ForecastGroupCard from "./aa/ForecastGroupCard";
+import { DEFAULT_GROUPING_WINDOW_S, groupsAt } from "./aa/forecastGroups";
+import SavedAlertsPanel from "./aa/SavedAlertsPanel";
+import CandidatesPanel from "./aa/CandidatesPanel";
+import { highlightsByFrame } from "./aa/forecastHighlights";
+import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSummaryPanel";
 import { frameAtTime } from "./overlayGeometry";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
 import "./ResultsViewer.css";
@@ -93,6 +100,54 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   }, [jobId, isDone, tracksAttempt]);
 
   const isEmpty = tracks !== null && tracks.tracks.length === 0;
+
+  // DIP-61: forecasts of a finished anticipation job, shown on the recording.
+  const anticipationOn = job?.settings.anticipation?.enabled === true;
+  const [forecasts, setForecasts] = useState<ForecastOutput | null>(null);
+  const [forecastError, setForecastError] = useState<ForecastLoadError | null>(null);
+  const [displayActions, setDisplayActions] = useState<ForecastAction[]>(() => loadForecastForm("file").displayActions);
+
+  useEffect(() => {
+    if (!isDone || !anticipationOn) return;
+    let active = true;
+    getJobForecasts(jobId).then(
+      (output) => {
+        if (active) setForecasts(output);
+      },
+      (err: unknown) => {
+        if (!active) return;
+        const missing = err instanceof ApiError && err.status === 404;
+        setForecastError({ text: err instanceof Error ? err.message : "Forecasts unavailable.", missing });
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [jobId, isDone, anticipationOn]);
+
+  const actionSet = useMemo(() => new Set(displayActions), [displayActions]);
+  const forecastRecords = useMemo(() => (forecasts?.frames ?? []).flatMap((frame) => frame.forecasts), [forecasts]);
+  const forecastHighlights = useMemo(() => highlightsByFrame(forecasts?.frames ?? [], actionSet), [forecasts, actionSet]);
+  const currentTime = tracks && tracks.fps > 0 ? currentFrame / tracks.fps : 0;
+  // Only forecasts observed up to the current time; seeking never reveals later ones.
+  const groupingWindow = job?.settings.alerts?.grouping_window_s ?? DEFAULT_GROUPING_WINDOW_S;
+  const alertsOn = job?.settings.alerts?.enabled === true;
+  const activeGroups = useMemo(
+    () => groupsAt(forecastRecords, currentTime, groupingWindow).filter((group) => actionSet.has(group.first.action)),
+    [forecastRecords, currentTime, groupingWindow, actionSet]
+  );
+  const savedAlertFilters = useMemo(() => ({ source_kind: "file" as const, run_id: jobId }), [jobId]);
+  const sampledFrame = useMemo(() => latestFrameAtOrBefore(forecasts?.frames ?? [], currentFrame), [forecasts, currentFrame]);
+
+  function toggleDisplayAction(action: ForecastAction) {
+    const next = displayActions.includes(action) ? displayActions.filter((a) => a !== action) : [...displayActions, action];
+    setDisplayActions(next);
+    saveForecastForm("file", { ...loadForecastForm("file"), displayActions: next });
+  }
+
+  function seekToTime(seconds: number) {
+    if (tracks) playerRef.current?.seekToFrame(frameAtTime(seconds, tracks.fps, tracks.frames));
+  }
 
   // Explain empty results when the backend runs the stub processor.
   useEffect(() => {
@@ -227,6 +282,11 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 {job.settings.anticipation?.enabled
                   ? `on (${job.settings.anticipation.model_id}, ${job.settings.anticipation.device}, ` +
                     `${job.settings.anticipation.horizons_s.join("/")} s)`
+                  : "off"}{" "}
+                · alerts{" "}
+                {job.settings.alerts?.enabled
+                  ? `on (${job.settings.alerts.actions.join(", ")}; ${job.settings.alerts.object_classes.join(", ")}; ` +
+                    `${job.settings.alerts.save_clips ? "clips" : "no clips"})`
                   : "off"}
               </span>
               <button
@@ -271,6 +331,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 selectedTrackId={selectedTrackId}
                 showOverlay={showOverlay}
                 onFrameChange={onFrameChange}
+                forecastHighlights={forecastHighlights}
                 onVideoError={() => setVideoError(true)}
               />
             )}
@@ -351,12 +412,67 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
         </div>
       )}
 
-      {isDone && job?.settings.anticipation?.enabled && (
+      {isDone && anticipationOn && forecasts && (
+        <section className="resultsCard forecastNow">
+          <h2>Forecasts at {currentTime.toFixed(2)} s</h2>
+          <p className="hint">
+            Only forecasts observed up to this moment. Boxes are highlighted on the frame where a forecast was issued;
+            a card ends when its horizon passes and never means the action happened.
+          </p>
+          {activeGroups.length === 0 && <p className="emptyText">No active forecasts at this moment.</p>}
+          <div className="alertGrid">
+            {activeGroups.map((group) => (
+              <ForecastGroupCard key={group.id} group={group} onSeek={seekToTime} />
+            ))}
+          </div>
+          <h3 className="subheading">Latest sampled candidates</h3>
+          <CandidatesPanel
+            frameState={sampledFrame?.state ?? null}
+            frameId={sampledFrame?.frame_id ?? null}
+            observationTime={sampledFrame?.timestamp_s ?? null}
+            forecasts={sampledFrame?.forecasts ?? []}
+            actions={actionSet}
+          />
+        </section>
+      )}
+
+      {isDone && anticipationOn && (
+        <section className="resultsCard forecastNow">
+          <h2>Saved alerts (history)</h2>
+          <p className="hint">
+            Alerts saved by the backend for this job (DIP-60). Time and score come from each alert's first forecast;
+            peak score and count are context only.
+          </p>
+          <SavedAlertsPanel filters={savedAlertFilters} enabled={alertsOn} onSeek={seekToTime} />
+        </section>
+      )}
+
+      {isDone && anticipationOn && (
         <ForecastSummaryPanel
-          jobId={jobId}
-          onSeekTime={(seconds) => tracks && playerRef.current?.seekToFrame(frameAtTime(seconds, tracks.fps, tracks.frames))}
+          output={forecasts}
+          error={forecastError}
+          actions={displayActions}
+          onToggleAction={toggleDisplayAction}
+          onSeekTime={seekToTime}
         />
       )}
     </div>
   );
+}
+
+/** Latest sampled forecast frame at or before a video frame (frames are in order). */
+function latestFrameAtOrBefore(frames: readonly ForecastFrame[], frameId: number): ForecastFrame | null {
+  let low = 0;
+  let high = frames.length - 1;
+  let found: ForecastFrame | null = null;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (frames[mid].frame_id <= frameId) {
+      found = frames[mid];
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return found;
 }

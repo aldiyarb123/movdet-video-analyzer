@@ -147,3 +147,49 @@ describe("describeForecastError", () => {
     expect(describeForecastError(new ApiError("http", "nope", 404), "camera")).toMatch(/not configured/);
   });
 });
+
+describe("alerts block (DIP-60)", () => {
+  const alertsOn: ForecastForm = {
+    ...forecastOn,
+    horizons: [1],
+    alerts: { ...DEFAULT_FORECAST_FORM.alerts, enabled: true, actions: ["pickup"], object_classes: ["backpack"] },
+  };
+  const ok = { source: "file" as const, processor: "pipeline", models: installed };
+
+  it("is off by default and then omitted from the request", () => {
+    expect(DEFAULT_FORECAST_FORM.alerts.enabled).toBe(false);
+    expect("alerts" in buildAnalysisSettings(base, forecastOn)).toBe(false);
+  });
+
+  it("sends every AlertSettings field when enabled", () => {
+    expect(buildAnalysisSettings(base, alertsOn).alerts).toEqual({
+      enabled: true, actions: ["pickup"], object_classes: ["backpack"], min_score: 0, grouping_window_s: 1,
+      save_clips: true, pre_roll_s: 3, post_roll_s: 3, max_clip_s: 20,
+    });
+    expect(checkForecastForm(alertsOn, ok)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it("mirrors the backend validators", () => {
+    const check = (alerts: Partial<ForecastForm["alerts"]>, form: Partial<ForecastForm> = {}) =>
+      checkForecastForm({ ...alertsOn, ...form, alerts: { ...alertsOn.alerts, ...alerts } }, ok).errors.join(" | ");
+    expect(check({}, { anticipationEnabled: false })).toMatch(/require forecasting/);
+    expect(check({ actions: [] })).toMatch(/alert action/);
+    expect(check({ object_classes: [] })).toMatch(/object class/);
+    expect(check({ min_score: 1.2 })).toMatch(/Minimum score must be between 0 and 1/);
+    expect(check({ grouping_window_s: 0 })).toMatch(/Grouping window/);
+    expect(check({ max_clip_s: 31 })).toMatch(/Maximum clip length must be between 1 and 30/);
+    expect(check({ pre_roll_s: 10, post_roll_s: 10, max_clip_s: 15 })).toMatch(/cover pre-roll \+ post-roll/);
+    expect(check({ save_clips: false, pre_roll_s: 10, post_roll_s: 10, max_clip_s: 15 })).toMatch(/cover pre-roll/);
+  });
+
+  it("warns when an alert object is not a forecast target", () => {
+    const { warnings } = checkForecastForm({ ...alertsOn, targetClasses: ["laptop"] }, ok);
+    expect(warnings.join()).toMatch(/not among the forecast targets: backpack/);
+  });
+
+  it("restores the alerts block from settings stored with a job", () => {
+    const stored = { ...base, alerts: { ...alertsOn.alerts, min_score: 0.4 } } as AnalysisSettings;
+    expect(formFromSettings(stored, DEFAULT_FORECAST_FORM).alerts).toMatchObject({ enabled: true, min_score: 0.4, actions: ["pickup"] });
+    expect(formFromSettings(base as AnalysisSettings, alertsOn).alerts.enabled).toBe(false);
+  });
+});

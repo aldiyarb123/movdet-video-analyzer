@@ -4,6 +4,7 @@
 
 import type { DecodedImage, LiveDetection, LivePose } from "../../api/cameraStream";
 import { containRect, sourcePointToDisplay, sourceXyxyToDisplay } from "../overlayGeometry";
+import type { Highlight } from "../aa/forecastHighlights";
 import type { LiveFrame } from "./liveState";
 
 export type DrawMode = "live" | "dim" | "none";
@@ -13,7 +14,11 @@ export interface DrawOptions {
   showPoses: boolean;
   /** Keypoints below this confidence are not drawn (DIP-52 default 0.5). */
   keypointConfidence: number;
+  /** DIP-61: boxes of active forecasts by track ID (present in this frame only). */
+  highlights?: ReadonlyMap<number, Highlight>;
 }
+
+export const HIGHLIGHT_COLORS = { pickup: "#f97316", handover: "#e11d48" } as const;
 
 // COCO-17 keypoint order used by YOLO pose models.
 const SKELETON: ReadonlyArray<[number, number]> = [
@@ -67,10 +72,12 @@ export function drawLiveFrame(
     context.textBaseline = "middle";
     for (const detection of frame.detections) {
       const rect = sourceXyxyToDisplay(detection.box_xyxy, sw, sh, content);
-      const color = colorFor(detection);
+      const highlight = detection.track_id === null ? undefined : options.highlights?.get(detection.track_id);
+      const color = highlight ? HIGHLIGHT_COLORS[highlight.action] : colorFor(detection);
       context.strokeStyle = color;
-      context.lineWidth = 2;
+      context.lineWidth = highlight ? 4 : 2;
       context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+      if (highlight) drawHighlightLabel(context, highlight, rect, content, fontSize, color);
       const id = detection.track_id === null ? "untracked" : `#${detection.track_id}`;
       const label = `${id} ${detection.class} ${detection.confidence.toFixed(2)}`;
       const labelWidth = context.measureText(label).width + 10;
@@ -82,6 +89,25 @@ export function drawLiveFrame(
       context.fillText(label, rect.x + 5, labelY + labelHeight / 2);
     }
   }
+}
+
+function drawHighlightLabel(
+  context: CanvasRenderingContext2D,
+  highlight: Highlight,
+  rect: { x: number; y: number; width: number; height: number },
+  content: { y: number; height: number },
+  fontSize: number,
+  color: string
+) {
+  const text = highlight.label;
+  const width = context.measureText(text).width + 10;
+  const height = fontSize + 8;
+  const below = rect.y + rect.height;
+  const y = below + height <= content.y + content.height ? below : rect.y + rect.height - height;
+  context.fillStyle = color;
+  context.fillRect(rect.x, y, width, height);
+  context.fillStyle = "#ffffff";
+  context.fillText(text, rect.x + 5, y + height / 2);
 }
 
 function drawPoses(

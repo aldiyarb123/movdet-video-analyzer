@@ -10,6 +10,7 @@ import type {
   InferenceDevice,
   TargetClass,
 } from "../jobs";
+import { ALERT_LIMITS, DEFAULT_ALERT_SETTINGS, type AlertSettings } from "./alerts";
 import type { ForecastAction } from "./forecasts";
 import type { ModelEntry, ModelsResponse } from "./models";
 
@@ -31,6 +32,8 @@ export interface ForecastForm {
   horizons: HorizonS[];
   /** Display filter only: never sent to the backend, which scores both actions. */
   displayActions: ForecastAction[];
+  /** DIP-60 persistent alerts and clips (sent as settings.alerts only when enabled). */
+  alerts: AlertSettings;
 }
 
 /** Off by default so job creation keeps working on a backend without DIP-52/58. */
@@ -42,6 +45,7 @@ export const DEFAULT_FORECAST_FORM: ForecastForm = {
   device: "cpu",
   horizons: [1],
   displayActions: [...ACTIONS],
+  alerts: { ...DEFAULT_ALERT_SETTINGS },
 };
 
 /** Classes the detector must track for the selected forecast targets. */
@@ -64,7 +68,7 @@ export function buildAnalysisSettings(base: AnalysisSettingsInput, form: Forecas
   const rest: AnalysisSettingsInput = { ...base };
   delete rest.features;
   delete rest.anticipation;
-  if (!form.featuresEnabled && !form.anticipationEnabled) return rest;
+  if (!form.featuresEnabled && !form.anticipationEnabled && !form.alerts.enabled) return rest;
   const settings: AnalysisSettingsInput = {
     ...rest,
     classes: withForecastClasses(rest.classes, { ...form, featuresEnabled: true }),
@@ -78,6 +82,8 @@ export function buildAnalysisSettings(base: AnalysisSettingsInput, form: Forecas
       horizons_s: [...new Set(form.horizons)].sort((a, b) => a - b),
     };
   }
+  // Alerts default to disabled; the key is omitted unless they are switched on.
+  if (form.alerts.enabled) settings.alerts = { ...form.alerts, enabled: true };
   return settings;
 }
 
@@ -108,7 +114,8 @@ export function availableHorizons(form: ForecastForm, models?: ModelsResponse | 
 export function checkForecastForm(form: ForecastForm, context: FormContext): FormCheck {
   const errors: string[] = [];
   const warnings: string[] = [];
-  if (!form.featuresEnabled && !form.anticipationEnabled) return { errors, warnings };
+  if (!form.featuresEnabled && !form.anticipationEnabled && !form.alerts.enabled) return { errors, warnings };
+  if (form.alerts.enabled) checkAlerts(form, errors, warnings);
 
   if (form.anticipationEnabled && !form.featuresEnabled) {
     errors.push("Forecasting requires feature extraction.");
@@ -141,6 +148,37 @@ export function checkForecastForm(form: ForecastForm, context: FormContext): For
   return { errors, warnings };
 }
 
+function inRange(value: number, [low, high]: readonly [number, number]): boolean {
+  return Number.isFinite(value) && value >= low && value <= high;
+}
+
+/** Mirrors AlertSettings in src/backend/alert_models.py. */
+function checkAlerts(form: ForecastForm, errors: string[], warnings: string[]): void {
+  const a = form.alerts;
+  if (!form.anticipationEnabled) errors.push("Alerts require forecasting (anticipation).");
+  if (a.actions.length === 0) errors.push("Select at least one alert action.");
+  if (a.object_classes.length === 0) errors.push("Select at least one alert object class.");
+  if (new Set(a.actions).size !== a.actions.length || new Set(a.object_classes).size !== a.object_classes.length) {
+    errors.push("Alert actions and object classes must be unique.");
+  }
+  const ranges: Array<[keyof typeof ALERT_LIMITS, string]> = [
+    ["min_score", "Minimum score"],
+    ["grouping_window_s", "Grouping window"],
+    ["pre_roll_s", "Pre-roll"],
+    ["post_roll_s", "Post-roll"],
+    ["max_clip_s", "Maximum clip length"],
+  ];
+  for (const [field, label] of ranges) {
+    const [low, high] = ALERT_LIMITS[field];
+    if (!inRange(a[field], ALERT_LIMITS[field])) errors.push(`${label} must be between ${low} and ${high}.`);
+  }
+  if (a.max_clip_s < a.pre_roll_s + a.post_roll_s) {
+    errors.push("Maximum clip length must cover pre-roll + post-roll.");
+  }
+  const untracked = a.object_classes.filter((name) => !form.targetClasses.includes(name));
+  if (untracked.length) warnings.push(`Alert objects not among the forecast targets: ${untracked.join(", ")}; no alerts will be saved for them.`);
+}
+
 /** Form values from settings stored with a job or camera (to reuse them). */
 export function formFromSettings(settings: AnalysisSettings, current: ForecastForm): ForecastForm {
   const features = settings.features;
@@ -153,6 +191,7 @@ export function formFromSettings(settings: AnalysisSettings, current: ForecastFo
     modelId: anticipation?.model_id ?? current.modelId,
     device: anticipation?.device ?? current.device,
     horizons: anticipation?.horizons_s?.length ? [...anticipation.horizons_s] : current.horizons,
+    alerts: settings.alerts ? { ...DEFAULT_ALERT_SETTINGS, ...settings.alerts } : { ...current.alerts, enabled: false },
   };
 }
 
@@ -181,6 +220,25 @@ export function loadForecastForm(source: ForecastSource): ForecastForm {
     device: DEVICES.find((device) => device === stored.device) ?? d.device,
     horizons: pickList(stored.horizons, HORIZONS, d.horizons),
     displayActions: pickList(stored.displayActions, ACTIONS, d.displayActions),
+    alerts: loadAlerts(stored.alerts),
+  };
+}
+
+function loadAlerts(value: unknown): AlertSettings {
+  const d = DEFAULT_ALERT_SETTINGS;
+  if (typeof value !== "object" || value === null) return { ...d };
+  const v = value as Partial<Record<keyof AlertSettings, unknown>>;
+  const num = (x: unknown, fallback: number) => (typeof x === "number" && Number.isFinite(x) ? x : fallback);
+  return {
+    enabled: typeof v.enabled === "boolean" ? v.enabled : d.enabled,
+    actions: pickList(v.actions, ACTIONS, d.actions),
+    object_classes: pickList(v.object_classes, TARGET_CLASSES, d.object_classes),
+    min_score: num(v.min_score, d.min_score),
+    grouping_window_s: num(v.grouping_window_s, d.grouping_window_s),
+    save_clips: typeof v.save_clips === "boolean" ? v.save_clips : d.save_clips,
+    pre_roll_s: num(v.pre_roll_s, d.pre_roll_s),
+    post_roll_s: num(v.post_roll_s, d.post_roll_s),
+    max_clip_s: num(v.max_clip_s, d.max_clip_s),
   };
 }
 

@@ -115,6 +115,12 @@ export default function CameraSessionCard({ cameraId, onClose, onOpenLive }: Cam
                 ? `on · ${anticipation.model_id} · ${anticipation.device} · horizons ${anticipation.horizons_s.join(", ")} s`
                 : "off"}
             </li>
+            <li>
+              Alerts:{" "}
+              {settings?.alerts?.enabled
+                ? `on · ${settings.alerts.actions.join(", ")} · ${settings.alerts.object_classes.join(", ")} · ${settings.alerts.save_clips ? "clips" : "no clips"}`
+                : "off"}
+            </li>
           </ul>
           <p className="hint">
             Open the live view to see frames and boxes. Camera sessions are kept in backend memory only.

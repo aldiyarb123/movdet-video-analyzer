@@ -79,6 +79,8 @@ export interface CameraFrameMessage {
   feature_sampled: boolean;
   forecasts: ForecastRecord[];
   anticipation: LiveAnticipation;
+  /** DIP-60, present when alerts are enabled: history references, not new notifications. */
+  alert_ids?: string[];
   delivery_skipped: number;
   /** Remaining server freshness budget at serialization, before network transit. */
   fresh_for_ms: number;
