@@ -6,6 +6,7 @@ from enum import Enum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from .alert_models import AlertSettings
 
 DEFAULT_CLASSES = ["person", "car", "bicycle", "motorcycle", "bus", "truck"]
 
@@ -61,9 +62,12 @@ class AnalysisSettings(BaseModel):
     motion: MotionSettings = Field(default_factory=MotionSettings)
     features: FeatureSettings = Field(default_factory=FeatureSettings)
     anticipation: AnticipationSettings = Field(default_factory=AnticipationSettings)
+    alerts: AlertSettings = Field(default_factory=AlertSettings)
 
     @model_validator(mode="after")
     def _feature_inputs(self):
+        if self.alerts.enabled and not self.anticipation.enabled:
+            raise ValueError("alerts require anticipation.enabled=true")
         if self.anticipation.enabled and not self.features.enabled:
             raise ValueError("anticipation requires features.enabled=true")
         if self.features.enabled:

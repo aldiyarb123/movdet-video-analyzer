@@ -68,14 +68,14 @@ def stub_processor(video: Path, out_dir: Path, settings: dict, progress: Progres
 
 
 def pipeline_processor(video: Path, out_dir: Path, settings: dict, progress: ProgressFn, should_stop: StopFn,
-                       *, model_root=None) -> dict:
+                       *, model_root=None, alerts_root=None) -> dict:
     """Real analysis: detector + tracker + motion filter + extractor (DIP-15, DIP-16)."""
     try:
         from src.vision.pipeline import run_pipeline
     except ImportError as exc:  # pragma: no cover - depends on which tasks are merged
         raise RuntimeError("Pipeline is not installed yet (src/vision/pipeline.py, DIP-16).") from exc
     return run_pipeline(video, out_dir, settings, progress=progress, should_stop=should_stop,
-                        model_root=model_root)
+                        model_root=model_root, alerts_root=alerts_root)
 
 
 PROCESSORS: dict[str, Processor] = {"stub": stub_processor, "pipeline": pipeline_processor}
@@ -91,6 +91,7 @@ class JobManager:
         self.root.mkdir(parents=True, exist_ok=True)
         self.processor = PROCESSORS[processor] if isinstance(processor, str) else processor
         self.model_root = model_root
+        self.alerts_root = Path(data_dir) / "alerts"
         self._jobs: dict[str, Job] = {}
         self._stop: dict[str, threading.Event] = {}
         self._lock = threading.RLock()
@@ -205,7 +206,8 @@ class JobManager:
         out_dir = self.output_dir(job_id)
         out_dir.mkdir(parents=True, exist_ok=True)
         try:
-            processor = partial(self.processor, model_root=self.model_root) if self.processor is pipeline_processor else self.processor
+            processor = (partial(self.processor, model_root=self.model_root, alerts_root=self.alerts_root)
+                         if self.processor is pipeline_processor else self.processor)
             result = processor(
                 self.video_path(job_id), out_dir, job.settings.model_dump(),
                 lambda p: self._update(job_id, progress=p), stop.is_set,

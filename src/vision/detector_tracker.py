@@ -106,6 +106,7 @@ def track_video(
     feature_settings: dict | None = None,
     anticipation_settings: dict | None = None,
     on_forecasts: Callable[[dict], None] | None = None,
+    on_processed_frame: Callable | None = None,
     model_root=None,
 ) -> dict[str, Any]:
     """Adapt sequential observations to the existing whole-video report.
@@ -146,6 +147,7 @@ def track_video(
         processor = YoloFrameProcessor(source_id if source_id is not None else str(video_path),
                                        model, tracker, confidence, classes, device)
         while frame is not None:
+            frame_forecasts = []
             check_cancelled(should_stop)
             processing_started = time.perf_counter()
             observation = processor.process(frame.image, frame_id=frame.frame_id,
@@ -169,6 +171,10 @@ def track_video(
                         if on_forecasts is not None:
                             on_forecasts(forecast)
                         forecast_frames += 1
+                        frame_forecasts = forecast["forecasts"]
+            check_cancelled(should_stop)
+            if on_processed_frame is not None:
+                on_processed_frame(frame.image, observation, frame_forecasts)
             frame_count += 1
             width, height = observation.width, observation.height
             if progress is not None and frames.total and frame_count % 10 == 0:

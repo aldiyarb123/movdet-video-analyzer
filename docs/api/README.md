@@ -28,6 +28,10 @@ python -m src.backend.export_openapi docs/api/openapi.json   # regenerate after 
 | `WS /api/cameras/{id}/stream` | Atomic JPEG + observations, status heartbeats and frame acknowledgements | DIP-56 |
 | `GET /api/anticipation/models` | Installed GRU IDs and manifest/checksum availability; no weights loaded eagerly | DIP-58 |
 | `GET /api/jobs/{id}/forecasts` | Complete causal forecast NDJSON for an anticipation-enabled finished job | DIP-58 |
+| `GET /api/alerts` · `GET /api/alerts/{id}` | Persistent, filtered alert history and immutable first forecasts | DIP-60 |
+| `GET /api/alerts/export.json` · `export.csv` | Bounded page exports, including pagination cursor | DIP-60 |
+| `PATCH /api/alerts/{id}/confirmation` | Versioned manual confirmation, separate from the prediction | DIP-60 |
+| `GET /api/alerts/{id}/clip` | H.264 evidence, Range support and explicit missing/partial/pending states | DIP-60 |
 
 Errors return `{"detail": "<readable message>"}`: 400 empty file, 413 too large, 415 wrong type, 422 invalid settings or unreadable video, 404 unknown job, 409 results not ready.
 
@@ -55,3 +59,9 @@ explicit worker/job failure. A missing model never becomes a no-event prediction
 File forecasts use `/forecasts`; camera frames include same-frame `forecasts` and
 `anticipation` metadata. See [DIP-58](../action-anticipation/dip-58.md) for settings,
 artifact/export instructions, states, timestamps, score semantics and timings.
+
+Persistent alerts and recording are separately opt-in: add `"alerts":{"enabled":true}`
+to a file/camera request with anticipation enabled. History survives restarts and
+job deletion. See [DIP-60](../action-anticipation/dip-60.md) for grouping, filters,
+review concurrency, page exports, clip limits and frontend integration. Storage
+failures return HTTP 503 with `detail.code=alert_storage_unavailable`.
