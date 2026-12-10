@@ -150,26 +150,32 @@ source can be registered in `config/cameras.local.json` (see
 
 ## Forecasts and alerts on video (DIP-61)
 
-**Alerts are mocked until DIP-60; their shape is derived from runtime-forecast fields
-only.** Everything about alerts lives in `src/api/aa/alerts.ts` behind
-`ALERTS_SOURCE = "mock"`; fields marked MOCK-ONLY (`alert_id`, `repeats`, `status`)
-exist only in the mock. DIP-60 replaces this one module.
+Forecast cards on screen and persistent alerts are separate:
 
-- Only `state = forecast` creates or refreshes an alert. `below_threshold`, `no_event`,
-  `insufficient_data` and `expired` never do; they are listed under
-  **Latest sampled candidates** with their own wording and reasons.
-- Repeated forecasts for the same source + object + people + action inside the active
-  window refresh one card (`×N`); a card ends when source time passes
-  `horizon_end_time_s` (live: also when `remaining_horizon_s` elapses locally). An
-  ended alert disappears; it is never shown as an action that happened.
-- Cards show the expected action and shortest horizon, object/person track IDs, the
-  original issue frame and time (`issued at frame N`, observation seconds, UTC issue
-  time), `score … (threshold …)` and the model version. No percentages.
-- Live camera: while an alert is active, boxes whose track IDs (`object_id`,
-  `person_ids`) are present in the current frame of the same connection are
-  highlighted with "issued at frame N"; a missing ID is not highlighted, and a new
-  `connection_id`, stop or failure drops all alerts.
+- **On-screen forecast groups** (`src/components/aa/forecastGroups.ts`) follow the DIP-60
+  grouping rule so cards match history: only `state = forecast` records; one group per
+  source/connection + object + people + action + horizon + model + threshold; a record
+  joins a group when observed at most `alerts.grouping_window_s` (default 1 s) after its
+  last one. The **first forecast is immutable** — the card shows its frame, observation
+  time, UTC `issued_at`, `score (threshold)` and the horizon ("Pickup expected in 1 s");
+  later forecasts and the peak score are shown as context only. A card ends when source
+  time passes its `horizon_end_time_s` (live: also when `remaining_horizon_s` elapses
+  locally) and is never presented as an action that happened.
+- **Saved alerts** come from the DIP-60 history API (`src/api/aa/alerts.ts`, types from
+  `alert.schema.json`, copied to `src/api/aa/alert.schema.json` with an identity test).
+  Live packet `alert_ids` are references: each is read once with `GET /api/alerts/{id}`
+  and shown as "Saved to history · alert <id>" on the matching card; they never create
+  notifications. Finished jobs list their saved alerts (`GET /api/alerts?source_kind=file&run_id=<job>`).
+- Live camera: while a group is active, boxes whose track IDs (`object_id`, `person_ids`)
+  are present in the current frame of the same connection are highlighted with
+  "issued at frame N"; a missing ID is not highlighted; a new `connection_id`, stop or
+  failure drops all groups and references.
 - Recording: boxes are highlighted only on the frame where a forecast was issued; the
-  "Forecasts at t" panel uses only forecasts observed up to the current video time, so
-  seeking in either direction never reveals later forecasts. All alert episodes of a
-  finished job are written to the mock store for the forecast log (DIP-62).
+  "Forecasts at t" panel uses only forecasts observed up to the current video time.
+
+**Forecast mode → Save alerts and evidence clips** sends `settings.alerts` exactly as
+`AlertSettings` (`enabled`, `actions`, `object_classes`, `min_score`,
+`grouping_window_s`, `save_clips`, `pre_roll_s`, `post_roll_s`, `max_clip_s`). It is off by
+default and then omitted; enabling it also enables forecasting and features. Client
+checks mirror `src/backend/alert_models.py`. Alert actions are a backend setting; the
+pickup/handover display filter only hides results on screen.
