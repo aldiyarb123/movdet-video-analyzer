@@ -25,6 +25,17 @@ interface TrackOverlayPlayerProps {
   showOverlay: boolean;
   onFrameChange?: (frame: number) => void;
   onVideoError?: () => void;
+  /** ArrowLeft/ArrowRight step one frame (Shift: ten) while focus is not in a form field. */
+  keyboardShortcuts?: boolean;
+}
+
+const BIG_STEP = 10;
+
+function isEditable(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
 }
 
 const COLORS = { moving: "#22c55e", stationary: "#f59e0b", unknown: "#94a3b8" };
@@ -44,6 +55,7 @@ export default function TrackOverlayPlayer({
   showOverlay,
   onFrameChange,
   onVideoError,
+  keyboardShortcuts = false,
 }: TrackOverlayPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -67,6 +79,24 @@ export default function TrackOverlayPlayer({
   }
 
   useImperativeHandle(ref, () => ({ seekToFrame }));
+
+  const stepRef = useRef<(delta: number) => void>(() => {});
+  useEffect(() => {
+    stepRef.current = (delta: number) => seekToFrame(frame + delta);
+  });
+
+  useEffect(() => {
+    if (!keyboardShortcuts) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isEditable(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const size = event.shiftKey ? BIG_STEP : 1;
+      stepRef.current(event.key === "ArrowLeft" ? -size : size);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [keyboardShortcuts]);
 
   useEffect(() => {
     onFrameChange?.(frame);
@@ -189,14 +219,20 @@ export default function TrackOverlayPlayer({
       </div>
 
       <div className="frameControls">
+        <button type="button" onClick={() => seekToFrame(frame - BIG_STEP)} disabled={frame <= 0} title="Back 10 frames">
+          ◀◀ 10
+        </button>
         <button type="button" onClick={() => seekToFrame(frame - 1)} disabled={frame <= 0}>
           ◀ Frame
         </button>
         <button type="button" onClick={() => seekToFrame(frame + 1)} disabled={frame >= lastFrame}>
           Frame ▶
         </button>
+        <button type="button" onClick={() => seekToFrame(frame + BIG_STEP)} disabled={frame >= lastFrame} title="Forward 10 frames">
+          10 ▶▶
+        </button>
         <span className="frameCounter">
-          Frame {frame} / {lastFrame} · {time.toFixed(2)} s
+          Frame {frame} / {lastFrame} · {time.toFixed(3)} s
         </span>
         <button type="button" onClick={toggleFullscreen}>
           Fullscreen
