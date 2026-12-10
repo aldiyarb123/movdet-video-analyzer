@@ -12,6 +12,16 @@ from src.data import aa_build  # noqa: E402
 from src.evaluation import aa_benchmark, aa_final  # noqa: E402
 from src.evaluation.aa_baseline import WRISTS  # noqa: E402
 from src.training import aa_gru  # noqa: E402
+from src.vision.anticipation_artifact import ArtifactError  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def diagnostic_artifacts_only_in_tests(monkeypatch):
+    """Exercise synthetic evaluation without permitting fixtures in the application."""
+    production_reader = aa_final.read_artifact
+    def diagnostic_reader(*args, **kwargs):
+        return production_reader(*args, **kwargs, allow_test_fixture=True)
+    monkeypatch.setattr(aa_final, 'read_artifact', diagnostic_reader)
 
 
 def approach(contacts, people=(1,), poor_after=None):
@@ -67,6 +77,8 @@ def pipeline(tmp_path_factory):
     assert aa_gru.main(["--config", str(root / "gru.json")]) == 0
     (gru_run,) = list((root / "runs").iterdir())
     shutil.copytree(gru_run / "artifact", root / "models" / "action-gru-v1")
+    manifest = json.loads((root / "models/action-gru-v1/manifest.json").read_text())
+    assert manifest['purpose'] == 'test_fixture'
 
     (root / "latency.jsonl").write_text("\n".join(
         json.dumps({"request_id": f"r{i}", "system_latency_ms": ms}) for i, ms in enumerate([100, 200, 300])))
@@ -90,6 +102,9 @@ def results(root):
 
 def test_final_report_covers_actions_horizons_models_latency_and_checks(pipeline):
     root, cfg = pipeline
+    from src.vision.anticipation_artifact import read_artifact as production_reader
+    with pytest.raises(ArtifactError, match='Test-fixture'):
+        production_reader(root / 'models', 'action-gru-v1')
     assert aa_final.main(["--config", str(cfg)]) == 0
     out, r = results(root)
     assert (out / "report.md").is_file()
