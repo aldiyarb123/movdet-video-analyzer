@@ -1,0 +1,241 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://movdet-video-analyzer.local/schemas/action-anticipation/annotation.schema.json",
+  "title": "Action Anticipation Annotation",
+  "description": "Annotation schema for Pickup, Handover and No-event activities.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source_video_id",
+    "session_id",
+    "participant_ids",
+    "object_id",
+    "object_category",
+    "action",
+    "contact_time",
+    "completion_time",
+    "visibility",
+    "outcome",
+    "annotation_status"
+  ],
+  "properties": {
+    "source_video_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier of the original source recording."
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the recording session."
+    },
+    "participant_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Identifiers of participants involved in the annotation."
+    },
+    "object_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable identifier of the target object."
+    },
+    "object_category": {
+      "type": "string",
+      "enum": [
+        "laptop",
+        "backpack",
+        "suitcase"
+      ]
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "pickup",
+        "handover",
+        "no_event"
+      ]
+    },
+    "contact_time": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "First contact time in seconds relative to the original video. Null for No-event."
+    },
+    "receiver_contact_time": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "First physical contact between the receiver and the object during Handover. This is the target timestamp for Handover anticipation evaluation. Null when not applicable."
+    },
+    "completion_time": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "Event completion time in seconds relative to the original video. Null for No-event."
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "clear",
+        "partial_occlusion",
+        "full_occlusion",
+        "out_of_frame",
+        "unknown"
+      ]
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "completed",
+        "cancelled",
+        "no_event",
+        "ambiguous"
+      ]
+    },
+    "annotation_status": {
+      "type": "string",
+      "enum": [
+        "confirmed",
+        "ambiguous",
+        "review_required"
+      ]
+    },
+    "giver_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Participant ID of the person giving the object during Handover."
+    },
+    "receiver_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Participant ID of the person receiving the object during Handover."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Additional annotation comments or explanation."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "pickup"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "properties": {
+          "contact_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "completion_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "outcome": {
+            "const": "completed"
+          }
+        },
+        "required": [
+          "contact_time",
+          "completion_time"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "handover"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "properties": {
+          "contact_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "receiver_contact_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "completion_time": {
+            "type": "number",
+            "minimum": 0
+          },
+          "outcome": {
+            "const": "completed"
+          },
+          "giver_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "receiver_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "contact_time",
+          "receiver_contact_time",
+          "completion_time",
+          "giver_id",
+          "receiver_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "no_event"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "properties": {
+          "contact_time": {
+            "type": "null"
+          },
+          "completion_time": {
+            "type": "null"
+          },
+          "outcome": {
+            "enum": [
+              "cancelled",
+              "no_event",
+              "ambiguous"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
