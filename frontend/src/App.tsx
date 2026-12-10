@@ -23,6 +23,9 @@ import {
   type CameraSourceInfo,
 } from "./api/cameras";
 import { createJob, getHealth, type AnalysisSettings, type AnalysisSettingsInput, type InferenceDevice } from "./api/jobs";
+import AlertDetail from "./components/alerts/AlertDetail";
+import AlertLog from "./components/alerts/AlertLog";
+import AppHeader from "./components/AppHeader";
 import CameraSessionCard from "./components/CameraSessionCard";
 import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
@@ -227,17 +230,13 @@ function App() {
   if (route.page === "job") {
     return (
       <div className="app">
-        <header className="header">
-          <div className="logo">▣ MotionScope</div>
-          <span className="headerTag">
-            Results Viewer · DIP-48
-          </span>
-        </header>
+        <AppHeader tag="Results Viewer · DIP-48" />
 
         <main className="container">
           <ResultsViewer
-            key={route.jobId}
+            key={`${route.jobId}@${route.startTimeS ?? ""}`}
             jobId={route.jobId}
+            startTimeS={route.startTimeS}
             onBack={openUpload}
             onAnnotate={() => openAnnotation(route.jobId)}
             onReuseSettings={applyJobSettings}
@@ -251,12 +250,7 @@ function App() {
   if (route.page === "annotate") {
     return (
       <div className="app">
-        <header className="header">
-          <div className="logo">▣ MotionScope</div>
-          <span className="headerTag">
-            Annotation · DIP-50
-          </span>
-        </header>
+        <AppHeader tag="Annotation · DIP-50" />
 
         <main className="container wideContainer">
           <AnnotationScreen
@@ -273,12 +267,7 @@ function App() {
   if (route.page === "camera") {
     return (
       <div className="app">
-        <header className="header">
-          <div className="logo">▣ MotionScope</div>
-          <span className="headerTag">
-            Live Camera · DIP-59
-          </span>
-        </header>
+        <AppHeader tag="Live Camera · DIP-59" />
 
         <main className="container wideContainer">
           <LiveCameraView
@@ -292,15 +281,27 @@ function App() {
     );
   }
 
+  // DIP-62: Alert log and alert detail
+  if (route.page === "alerts" || route.page === "alert") {
+    return (
+      <div className="app">
+        <AppHeader tag="Alert Log · DIP-62" />
+
+        <main className="container wideContainer">
+          {route.page === "alerts" ? (
+            <AlertLog key={route.query} query={route.query} />
+          ) : (
+            <AlertDetail key={route.alertId} alertId={route.alertId} query={route.query} />
+          )}
+        </main>
+      </div>
+    );
+  }
+
   // DIP-17: Existing upload screen
   return (
     <div className="app">
-      <header className="header">
-        <div className="logo">▣ MotionScope</div>
-        <span className="headerTag">
-          Frontend + API Client · DIP-17
-        </span>
-      </header>
+      <AppHeader tag="Frontend + API Client · DIP-17" />
 
       <main className="container">
         <h1>New Analysis</h1>
