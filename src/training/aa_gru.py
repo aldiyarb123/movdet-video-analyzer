@@ -26,6 +26,7 @@ import torch
 from torch import nn
 
 from src.data.aa_cache import config_hash, git_commit
+from src.data.aa_provenance import training_data_kind, training_fingerprint
 from src.evaluation.aa_benchmark import Split, load_events_and_hours, tune
 from src.evaluation.aa_metrics import event_metrics
 from src.vision.anticipation_artifact import Normalization, encode_windows
@@ -228,6 +229,13 @@ def run(config_path: Path) -> int:
             print(f"missing {split} windows in {cache}", file=sys.stderr)
             return 1
     train, val = Split(cache / "windows_train.npz"), Split(cache / "windows_val.npz")
+    data_kind = training_data_kind(meta)
+    data_fingerprint = training_fingerprint(cache, meta)
+    artifact_purpose = "trained" if data_kind == "real_rgb" else "test_fixture"
+    run_id = hashlib.sha256(json.dumps([cfg, data_fingerprint], sort_keys=True).encode()).hexdigest()[:12]
+    out = Path(cfg["output_dir"]) / run_id
+    if (out / "artifact").exists():
+        raise FileExistsError("This training run already has an immutable artifact; choose a new model_version or output_dir.")
     events, hours = load_events_and_hours(data_cfg)
     val_events, val_hours = events.get("val", []), hours.get("val", 0.0)
     horizon_keys = sorted(train.labels, key=float)
@@ -260,8 +268,6 @@ def run(config_path: Path) -> int:
                                "score": (primary["f1"] or 0.0, -min(c["val_loss"] for c in curves))})
     best = max(candidates, key=lambda c: c["score"])
 
-    run_id = hashlib.sha256(json.dumps([cfg, meta["config_hash"]], sort_keys=True).encode()).hexdigest()[:12]
-    out = Path(cfg["output_dir"]) / run_id
     out.mkdir(parents=True, exist_ok=True)
 
     bench = {"models": cfg["baselines"], "grouping_window_s": cfg["grouping_window_s"],
@@ -271,6 +277,7 @@ def run(config_path: Path) -> int:
     results = {
         "run_id": run_id, "git_commit": git_commit(), "config": cfg, "seed": cfg["seed"],
         "data": {"cache_dir": str(cache), "config_hash": meta["config_hash"],
+                 "data_kind": data_kind, "content_fingerprint": data_fingerprint,
                  "cache_git_commit": meta["git_commit"], "feature_schema": meta["feature_schema"]},
         "class_weights": dict(zip(LABELS, weights.tolist())),
         "train_windows": len(train), "val_windows": len(val),
@@ -278,6 +285,7 @@ def run(config_path: Path) -> int:
         "architecture_search": [{"architecture": c["arch"], "primary_val_f1": c["score"][0],
                                  "best_val_loss": -c["score"][1]} for c in candidates],
         "selected_architecture": best["arch"],
+        "artifact_purpose": artifact_purpose,
         "horizons": {},
         "test_split": "not used (reserved for DIP-63 independent evaluation)",
     }
@@ -295,7 +303,7 @@ def run(config_path: Path) -> int:
     schema = meta["feature_schema"]
     split_version = hashlib.sha256(json.dumps(meta["splits"], sort_keys=True).encode()).hexdigest()[:16]
     metadata = {
-        "format_version": "motionscope-gru-v1", "purpose": "trained",
+        "format_version": "motionscope-gru-v1", "purpose": artifact_purpose,
         "model_version": f"{cfg['model_version']}-{run_id}",
         "schema_version": schema["schema_version"], "feature_names": schema["feature_names"],
         "feature_config": schema["config"], "pose_model": schema["pose_model"],
@@ -305,14 +313,11 @@ def run(config_path: Path) -> int:
         "normalization": norm.model_dump(),
         "temperature": [best["per_h"][h]["temperature"] for h in horizon_keys],
         "thresholds": {a: [best["per_h"][h]["thresholds"][a] for h in horizon_keys] for a in ("pickup", "handover")},
-        "training": {"data_version": f"{meta['config_hash']}@{meta['git_commit'][:12]}",
+        "training": {"data_version": f"{data_fingerprint[:32]}@{meta['git_commit'][:12]}",
                      "split_version": split_version, "run_id": run_id},
         "handover_target": "receiver_first_contact_during_confirmed_transfer",
     }
     artifact = out / "artifact"
-    if artifact.exists():
-        import shutil
-        shutil.rmtree(artifact)
     manifest = export_artifact(best["model"].state_dict(), metadata, artifact)
     results["artifact"] = {"path": str(artifact), "model_version": manifest.model_version,
                            "weights_sha256": manifest.weights_sha256}
@@ -331,6 +336,9 @@ def _f(v, d=3):
 
 def report(r: dict) -> str:
     lines = [f"# DIP-57 GRU training run {r['run_id']} (validation only)", "",
+             f"Data kind: {r['data']['data_kind']}; artifact purpose: {r['artifact_purpose']}. "
+             + ("Diagnostic output; real action quality is not measured." if r["artifact_purpose"] != "trained"
+                else "Real RGB data declaration; independent quality evaluation is still required."), "",
              f"Selected architecture: {r['selected_architecture']}", "",
              "| Horizon | Action | Events | Recall | Precision | F1 | Threshold | Temperature |",
              "|---|---|---|---|---|---|---|---|"]

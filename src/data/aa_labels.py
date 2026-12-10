@@ -97,6 +97,9 @@ def parse_label_file(data: dict, report: ValidationReport, where: str) -> tuple[
     """Validate one label file; return resolved events or None on error."""
 
     before = len(report.errors)
+    if "reviewed" in data and data["reviewed"] is not True:
+        report.errors.append(f"{where}: annotation review is pending; finish labels/track IDs before training")
+        return None
     for key in ("source_video_id", "session_id", "track_ids", "annotations"):
         if key not in data:
             report.errors.append(f"{where}: missing field '{key}'")

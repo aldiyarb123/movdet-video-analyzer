@@ -1,0 +1,88 @@
+diff --git a/src/evaluation/aa_final.py b/src/evaluation/aa_final.py
+index 73f04a3..b09685d 100644
+--- a/src/evaluation/aa_final.py
++++ b/src/evaluation/aa_final.py
+@@ -27,6 +27,7 @@ import numpy as np
+ from src.data.aa_cache import config_hash, git_commit
+ from src.data.aa_features import read_feature_cache
+ from src.data.aa_labels import load_dataset
++from src.data.aa_provenance import training_fingerprint
+ from src.data.aa_windows import WindowSummary, build_windows
+ from src.evaluation.aa_baseline import DistanceVelocityBaseline, LogisticBaseline
+ from src.evaluation.aa_benchmark import MATCHING_RULES, Split
+@@ -140,7 +141,7 @@ def test_manifest(recordings, data_config) -> list[dict]:
+
+
+ # --------------------------------------------------------------------- audits
+-def audit(meta: dict, manifest, recordings, splits: dict[str, Split]) -> list[dict]:
++def audit(meta: dict, manifest, recordings, splits: dict[str, Split], cache_dir: Path) -> list[dict]:
+     checks = []
+
+     def check(name, ok, detail):
+@@ -162,7 +163,7 @@ def audit(meta: dict, manifest, recordings, splits: dict[str, Split]) -> list[di
+             and np.allclose(manifest.normalization.std, std, atol=1e-6))
+     check("normalization_train_only", same, "artifact mean/std equal the DIP-53 train-only statistics")
+
+-    expected_data = f"{meta['config_hash']}@{meta['git_commit'][:12]}"
++    expected_data = f"{training_fingerprint(cache_dir, meta)[:32]}@{meta['git_commit'][:12]}"
+     check("artifact_trained_on_this_data", manifest.training.data_version == expected_data,
+           f"artifact {manifest.training.data_version} vs cache {expected_data}")
+     same_extractor = (FeatureConfig(**manifest.feature_config).to_dict()
+@@ -316,7 +317,7 @@ def run(config_path: Path, rerun_reason: str | None) -> int:
+               "--rerun-reason \"...\" (it is logged).", file=sys.stderr)
+         return 1
+
+-    checks = audit(meta, gru.manifest, recordings, splits)
++    checks = audit(meta, gru.manifest, recordings, splits, cache_dir)
+     horizons = tuple(float(h) for h in data_cfg["horizons_s"])
+     checks.append(causality_check(gru, caches, horizons))
+     lat = latency_stats(cfg.get("latency_records"))
+@@ -361,7 +362,7 @@ def run(config_path: Path, rerun_reason: str | None) -> int:
+     ]
+     results["versions"] = {"model_version": gru.manifest.model_version,
+                            "weights_sha256": gru.manifest.weights_sha256,
+-                           "data_version": f"{meta['config_hash']}@{meta['git_commit'][:12]}",
++                           "data_version": gru.manifest.training.data_version,
+                            "baseline_results_sha256": sha256_file(cfg["baseline_results"]),
+                            "feature_schema": meta["feature_schema"]["schema_version"]}
+     results["reproduce"] = [f"python -m src.data.aa_build --config {cfg['data_config']}",
+diff --git a/tests/test_aa_final.py b/tests/test_aa_final.py
+index 0b0e17f..951373e 100644
+--- a/tests/test_aa_final.py
++++ b/tests/test_aa_final.py
+@@ -12,6 +12,16 @@ from src.data import aa_build  # noqa: E402
+ from src.evaluation import aa_benchmark, aa_final  # noqa: E402
+ from src.evaluation.aa_baseline import WRISTS  # noqa: E402
+ from src.training import aa_gru  # noqa: E402
++from src.vision.anticipation_artifact import ArtifactError  # noqa: E402
++
++
++@pytest.fixture(autouse=True)
++def diagnostic_artifacts_only_in_tests(monkeypatch):
++    """Exercise synthetic evaluation without permitting fixtures in the application."""
++    production_reader = aa_final.read_artifact
++    def diagnostic_reader(*args, **kwargs):
++        return production_reader(*args, **kwargs, allow_test_fixture=True)
++    monkeypatch.setattr(aa_final, 'read_artifact', diagnostic_reader)
+
+
+ def approach(contacts, people=(1,), poor_after=None):
+@@ -67,6 +77,8 @@ def pipeline(tmp_path_factory):
+     assert aa_gru.main(["--config", str(root / "gru.json")]) == 0
+     (gru_run,) = list((root / "runs").iterdir())
+     shutil.copytree(gru_run / "artifact", root / "models" / "action-gru-v1")
++    manifest = json.loads((root / "models/action-gru-v1/manifest.json").read_text())
++    assert manifest['purpose'] == 'test_fixture'
+
+     (root / "latency.jsonl").write_text("\n".join(
+         json.dumps({"request_id": f"r{i}", "system_latency_ms": ms}) for i, ms in enumerate([100, 200, 300])))
+@@ -90,6 +102,9 @@ def results(root):
+
+ def test_final_report_covers_actions_horizons_models_latency_and_checks(pipeline):
+     root, cfg = pipeline
++    from src.vision.anticipation_artifact import read_artifact as production_reader
++    with pytest.raises(ArtifactError, match='Test-fixture'):
++        production_reader(root / 'models', 'action-gru-v1')
+     assert aa_final.main(["--config", str(cfg)]) == 0
+     out, r = results(root)
+     assert (out / "report.md").is_file()

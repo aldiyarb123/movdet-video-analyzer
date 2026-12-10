@@ -17,10 +17,15 @@ from src.data.aa_cache import build_cache, config_hash
 from src.data.aa_features import FeatureCacheError, compatibility_key, read_feature_cache
 from src.data.aa_labels import load_dataset
 from src.data.aa_windows import WindowSummary, build_windows, horizon_key, window_stats
+from src.data.aa_provenance import DATA_KINDS
 
 
 def run(config_path: Path) -> int:
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    data_kind = config.get("data_kind", "unverified")
+    if not isinstance(data_kind, str) or data_kind not in DATA_KINDS:
+        print("data_kind must be real_rgb, synthetic_fixture or unverified", file=sys.stderr)
+        return 1
     horizons = tuple(float(h) for h in config["horizons_s"])
     recordings, report = load_dataset(Path(config["manifest"]))
     errors = list(report.errors)

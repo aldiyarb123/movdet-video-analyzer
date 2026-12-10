@@ -37,6 +37,12 @@ schema before exporting his trained model. Asylkhan should use the documented
 forecast states, original frame/time and model IDs, without inventing percentages
 or predictions when the model is unavailable. Trained weights are not supplied yet.
 
+The cache/protocol/training implementations are now merged (PRs #26–#28).
+The [recording-to-training guide](recording-to-training.md) explains the next
+shared dependency: reviewed RGB recordings, followed by training and independent
+evaluation. Use the [runtime forecast schema](../schemas/action-anticipation/runtime-forecast.schema.json)
+for actual backend output; the initial request-oriented proposal has different clocks and IDs.
+
 For handover, the anticipation target is the receiver's first contact during a
 confirmed transfer. Completion is a separate annotation. Contact without a transfer
 is incomplete. Giver/receiver roles are ground truth, not feature inputs.

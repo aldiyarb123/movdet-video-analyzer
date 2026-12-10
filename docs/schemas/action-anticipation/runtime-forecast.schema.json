@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://movdet-video-analyzer/schemas/action-anticipation/runtime-forecast.schema.json",
+  "title": "MotionScope forecast-v1 runtime records",
+  "description": "Current DIP-58 output. Accepts one forecast or a forecast_frame. JSONL schema/end records and unsampled camera status envelopes are separate.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/forecast"
+    },
+    {
+      "$ref": "#/$defs/frame"
+    }
+  ],
+  "$defs": {
+    "latency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forward_ms",
+        "inference_ms",
+        "total_processing_ms",
+        "capture_to_issue_ms"
+      ],
+      "properties": {
+        "forward_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "inference_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "total_processing_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "capture_to_issue_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "forecast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "frame_id",
+        "model_version",
+        "device",
+        "artifact_purpose",
+        "data_quality",
+        "latency_ms",
+        "forecast_id",
+        "object_id",
+        "person_ids",
+        "object_class",
+        "observation_time_s",
+        "timestamp_source",
+        "issued_at",
+        "horizon_s",
+        "horizon_end_time_s",
+        "remaining_horizon_s",
+        "state",
+        "action",
+        "score",
+        "threshold",
+        "score_kind",
+        "weights_sha256",
+        "schema_version"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "mps",
+            "cuda:0"
+          ]
+        },
+        "artifact_purpose": {
+          "enum": [
+            "trained",
+            "test_fixture"
+          ]
+        },
+        "data_quality": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "latency_ms": {
+          "$ref": "#/$defs/latency"
+        },
+        "forecast_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "person_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "object_class": {
+          "type": "string",
+          "minLength": 1
+        },
+        "observation_time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "timestamp_source": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Actual UTC issue time after inference; never source-video seconds."
+        },
+        "horizon_s": {
+          "enum": [
+            0.5,
+            1.0,
+            2.0
+          ]
+        },
+        "horizon_end_time_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "remaining_horizon_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2
+        },
+        "state": {
+          "enum": [
+            "forecast",
+            "below_threshold",
+            "no_event",
+            "insufficient_data",
+            "expired"
+          ]
+        },
+        "action": {
+          "enum": [
+            "pickup",
+            "handover",
+            "none",
+            null
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "threshold": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "score_kind": {
+          "const": "softmax_score_not_verified_probability"
+        },
+        "weights_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "schema_version": {
+          "const": "interaction-v1"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "forecast",
+                  "below_threshold"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "pickup",
+                  "handover"
+                ]
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "threshold": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "insufficient_data"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "type": "null"
+              },
+              "score": {
+                "type": "null"
+              },
+              "threshold": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "no_event"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "action": {
+                "const": "none"
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "threshold": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "frame_id",
+        "model_version",
+        "device",
+        "artifact_purpose",
+        "data_quality",
+        "latency_ms",
+        "record_type",
+        "timestamp_s",
+        "state",
+        "forecasts"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "model_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "device": {
+          "enum": [
+            "cpu",
+            "mps",
+            "cuda:0"
+          ]
+        },
+        "artifact_purpose": {
+          "enum": [
+            "trained",
+            "test_fixture"
+          ]
+        },
+        "data_quality": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "latency_ms": {
+          "$ref": "#/$defs/latency"
+        },
+        "record_type": {
+          "const": "forecast_frame"
+        },
+        "timestamp_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "state": {
+          "enum": [
+            "processed",
+            "no_candidates"
+          ]
+        },
+        "forecasts": {
+          "type": "array",
+          "maxItems": 768,
+          "items": {
+            "$ref": "#/$defs/forecast"
+          }
+        }
+      }
+    }
+  }
+}
