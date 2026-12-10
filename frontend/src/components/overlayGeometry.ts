@@ -1,0 +1,96 @@
+// Geometry helpers for drawing API boxes over a <video> element.
+// API boxes are [frame, x, y, width, height] in original-frame pixels
+// (GET /api/jobs/{id}/tracks); they are not the internal DIP-49 box_xyxy.
+
+import type { Track } from "../api/jobs";
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Area occupied by media of size mediaWidth x mediaHeight inside a container
+ * when rendered with `object-fit: contain` (centred, letterboxed).
+ */
+export function containRect(
+  containerWidth: number,
+  containerHeight: number,
+  mediaWidth: number,
+  mediaHeight: number
+): Rect {
+  if (containerWidth <= 0 || containerHeight <= 0 || mediaWidth <= 0 || mediaHeight <= 0) {
+    return { x: 0, y: 0, width: 0, height: 0 };
+  }
+  const scale = Math.min(containerWidth / mediaWidth, containerHeight / mediaHeight);
+  const width = mediaWidth * scale;
+  const height = mediaHeight * scale;
+  return {
+    x: (containerWidth - width) / 2,
+    y: (containerHeight - height) / 2,
+    width,
+    height,
+  };
+}
+
+/** Map a box in source pixels (sourceWidth x sourceHeight) into the displayed content rect. */
+export function sourceBoxToDisplay(
+  box: { x: number; y: number; width: number; height: number },
+  sourceWidth: number,
+  sourceHeight: number,
+  content: Rect
+): Rect {
+  const sx = content.width / sourceWidth;
+  const sy = content.height / sourceHeight;
+  return {
+    x: content.x + box.x * sx,
+    y: content.y + box.y * sy,
+    width: box.width * sx,
+    height: box.height * sy,
+  };
+}
+
+// Media times are often k/fps minus a rounding error (e.g. 0.033333 * 30 = 0.99999).
+const FRAME_EPSILON = 1e-3;
+
+/** Zero-based frame index shown at media time `time` (seconds), clamped to [0, frames-1]. */
+export function frameAtTime(time: number, fps: number, frames: number): number {
+  if (!(fps > 0) || !Number.isFinite(time) || time <= 0) return 0;
+  const frame = Math.floor(time * fps + FRAME_EPSILON);
+  return frames > 0 ? Math.min(frame, frames - 1) : frame;
+}
+
+/** Seek target for a frame: the middle of its display interval, robust to rounding. */
+export function timeForFrame(frame: number, fps: number): number {
+  if (!(fps > 0)) return 0;
+  return (Math.max(0, frame) + 0.5) / fps;
+}
+
+export interface FrameBox {
+  track: Track;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Index observed boxes by frame number. Tracks only have boxes on frames where
+ * the object was detected, so lookup is by frame, never by array position.
+ */
+export function buildFrameIndex(tracks: Track[]): Map<number, FrameBox[]> {
+  const index = new Map<number, FrameBox[]>();
+  for (const track of tracks) {
+    for (const [frame, x, y, width, height] of track.boxes) {
+      let list = index.get(frame);
+      if (!list) {
+        list = [];
+        index.set(frame, list);
+      }
+      list.push({ track, x, y, width, height });
+    }
+  }
+  return index;
+}
