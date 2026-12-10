@@ -1,0 +1,9 @@
+{
+  "data_config": "config/aa.example.json",
+  "output_dir": "out/aa_benchmark",
+  "models": ["distance_velocity", "logistic_regression"],
+  "grouping_window_s": 1.0,
+  "system_latency_s": 0.0,
+  "max_distance_grid": [0.03, 0.05, 0.1, 0.2],
+  "threshold_quantiles": 41
+}
