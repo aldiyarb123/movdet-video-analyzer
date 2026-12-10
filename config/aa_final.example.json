@@ -1,0 +1,12 @@
+{
+  "data_config": "config/aa.example.json",
+  "model_root": "models/anticipation",
+  "model_id": "action-gru-v1",
+  "baseline_results": "out/aa_benchmark/REPLACE_WITH_RUN/results.json",
+  "baseline_models": ["distance_velocity", "logistic_regression"],
+  "primary_horizon_s": 1.0,
+  "grouping_window_s": 1.0,
+  "latency_records": null,
+  "control_results": "docs/evidence/dip-63-controls.json",
+  "output_dir": "out/aa_final"
+}
