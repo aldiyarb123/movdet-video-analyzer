@@ -9,7 +9,11 @@ import { OUTCOMES_BY_ACTION } from "./types";
  * copied from the file, times and roles that do not apply set to null,
  * outcome kept within the values allowed for the action, only schema fields.
  */
-export function normalizeAnnotation(annotation: Annotation, file: Pick<LabelFile, "source_video_id" | "session_id">): Annotation {
+export function normalizeAnnotation(
+  annotation: Annotation,
+  file: Pick<LabelFile, "source_video_id" | "session_id">,
+  { trimNotes = true }: { trimNotes?: boolean } = {}
+): Annotation {
   const { action } = annotation;
   const handover = action === "handover";
   const noEvent = action === "no_event";
@@ -36,8 +40,9 @@ export function normalizeAnnotation(annotation: Annotation, file: Pick<LabelFile
     giver_id: handover ? (annotation.giver_id ?? null) : null,
     receiver_id: handover ? (annotation.receiver_id ?? null) : null,
   };
-  const notes = annotation.notes?.trim();
-  if (notes) result.notes = notes;
+  // While typing, keep the text as entered; the export trims it.
+  const notes = trimNotes ? annotation.notes?.trim() : annotation.notes;
+  if (notes?.trim()) result.notes = notes;
   return result;
 }
 
