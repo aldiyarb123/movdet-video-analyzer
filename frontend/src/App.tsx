@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import { createJob, type AnalysisSettings } from "./api/jobs";
 import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
-import { openJob, openUpload, readLastJob, rememberLastJob, useRoute } from "./navigation";
+import AnnotationScreen from "./components/aa/AnnotationScreen";
+import { openAnnotation, openJob, openUpload, readLastJob, rememberLastJob, useRoute } from "./navigation";
 import "./App.css";
 
-const objectClasses = ["person", "car", "bicycle", "truck", "bus"];
+// laptop/backpack/suitcase: target objects of action anticipation (DIP-47, DIP-50).
+const objectClasses = ["person", "car", "bicycle", "truck", "bus", "laptop", "backpack", "suitcase"];
 
 function App() {
   const [video, setVideo] = useState<File | null>(null);
@@ -19,7 +21,7 @@ function App() {
 
   // DIP-48: "#/jobs/<id>" opens a job; the hash survives page reloads.
   const route = useRoute();
-  const routeJobId = route.page === "job" ? route.jobId : null;
+  const routeJobId = route.page === "upload" ? null : route.jobId;
 
   useEffect(() => {
     if (routeJobId) rememberLastJob(routeJobId);
@@ -105,6 +107,29 @@ function App() {
             key={route.jobId}
             jobId={route.jobId}
             onBack={openUpload}
+            onAnnotate={() => openAnnotation(route.jobId)}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-50: Temporal interaction annotation of one job
+  if (route.page === "annotate") {
+    return (
+      <div className="app">
+        <header className="header">
+          <div className="logo">▣ MotionScope</div>
+          <span className="headerTag">
+            Annotation · DIP-50
+          </span>
+        </header>
+
+        <main className="container wideContainer">
+          <AnnotationScreen
+            key={route.jobId}
+            jobId={route.jobId}
+            onBack={() => openJob(route.jobId)}
           />
         </main>
       </div>

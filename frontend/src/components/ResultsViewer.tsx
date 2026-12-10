@@ -19,6 +19,7 @@ import "./ResultsViewer.css";
 interface ResultsViewerProps {
   jobId: string;
   onBack: () => void;
+  onAnnotate: () => void;
 }
 
 const STATUS_LABELS: Record<JobStatus, string> = {
@@ -45,7 +46,7 @@ function movingLabel(moving: boolean | null): { text: string; className: string 
   return { text: "Unknown", className: "unknownTag" };
 }
 
-export default function ResultsViewer({ jobId, onBack }: ResultsViewerProps) {
+export default function ResultsViewer({ jobId, onBack, onAnnotate }: ResultsViewerProps) {
   const [job, setJob] = useState<Job | null>(null);
   const [watchError, setWatchError] = useState<ApiError | null>(null);
   const [watchAttempt, setWatchAttempt] = useState(0);
@@ -150,9 +151,16 @@ export default function ResultsViewer({ jobId, onBack }: ResultsViewerProps) {
             {job && <> · {job.filename}</>}
           </p>
         </div>
-        <button className="backButton" onClick={onBack}>
-          ← Back to Upload
-        </button>
+        <div className="headingActions">
+          {isDone && (
+            <button className="backButton" onClick={onAnnotate}>
+              Annotate interactions →
+            </button>
+          )}
+          <button className="backButton" onClick={onBack}>
+            ← Back to Upload
+          </button>
+        </div>
       </div>
 
       <section className="resultsCard statusCard" aria-live="polite">

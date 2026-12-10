@@ -291,3 +291,9 @@
     flex-direction: column;
   }
 }
+
+.headingActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}

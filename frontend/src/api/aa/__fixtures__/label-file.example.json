@@ -1,0 +1,88 @@
+{
+  "source_video_id": "S001_R01",
+  "session_id": "S001",
+  "track_ids": {
+    "person_01": 1,
+    "person_02": 2,
+    "laptop_01": 3,
+    "backpack_01": 5
+  },
+  "annotations": [
+    {
+      "source_video_id": "S001_R01",
+      "session_id": "S001",
+      "participant_ids": [
+        "person_01"
+      ],
+      "object_id": "laptop_01",
+      "object_category": "laptop",
+      "action": "pickup",
+      "contact_time": 3.2,
+      "receiver_contact_time": null,
+      "completion_time": 4.04,
+      "visibility": "clear",
+      "outcome": "completed",
+      "annotation_status": "confirmed",
+      "giver_id": null,
+      "receiver_id": null
+    },
+    {
+      "source_video_id": "S001_R01",
+      "session_id": "S001",
+      "participant_ids": [
+        "person_01",
+        "person_02"
+      ],
+      "object_id": "backpack_01",
+      "object_category": "backpack",
+      "action": "handover",
+      "contact_time": 10,
+      "receiver_contact_time": 11.48,
+      "completion_time": 12.2,
+      "visibility": "partial_occlusion",
+      "outcome": "completed",
+      "annotation_status": "review_required",
+      "giver_id": "person_01",
+      "receiver_id": "person_02",
+      "notes": "Receiver's hand partly hidden; receiver contact is a best estimate."
+    },
+    {
+      "source_video_id": "S001_R01",
+      "session_id": "S001",
+      "participant_ids": [
+        "person_02"
+      ],
+      "object_id": "laptop_01",
+      "object_category": "laptop",
+      "action": "no_event",
+      "contact_time": null,
+      "receiver_contact_time": null,
+      "completion_time": null,
+      "visibility": "clear",
+      "outcome": "cancelled",
+      "annotation_status": "confirmed",
+      "giver_id": null,
+      "receiver_id": null,
+      "notes": "Touches the laptop and leaves it on the desk."
+    },
+    {
+      "source_video_id": "S001_R01",
+      "session_id": "S001",
+      "participant_ids": [
+        "person_02"
+      ],
+      "object_id": "backpack_01",
+      "object_category": "backpack",
+      "action": "no_event",
+      "contact_time": null,
+      "receiver_contact_time": null,
+      "completion_time": null,
+      "visibility": "full_occlusion",
+      "outcome": "ambiguous",
+      "annotation_status": "ambiguous",
+      "giver_id": null,
+      "receiver_id": null,
+      "notes": "Backpack hidden behind person_02; lift cannot be established."
+    }
+  ]
+}

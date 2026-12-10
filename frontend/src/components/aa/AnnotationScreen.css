@@ -1,0 +1,276 @@
+.annotationPage {
+  margin-top: 16px;
+}
+
+.annotationLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(380px, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.playerColumn {
+  position: sticky;
+  top: 16px;
+}
+
+.playerFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.panelColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.panelColumn .resultsCard h2 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.fieldGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.fieldGrid label,
+.notesLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.annotationPage input:not([type="checkbox"]):not([type="range"]),
+.annotationPage select,
+.annotationPage textarea {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: normal;
+  background: white;
+  min-width: 0;
+}
+
+.annotationPage textarea {
+  resize: vertical;
+}
+
+.fileActions,
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fileActions {
+  margin: 4px 0 10px;
+}
+
+.primaryButton.compact {
+  width: auto;
+  margin-top: 0;
+  padding: 9px 16px;
+}
+
+.linkButton:disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.dangerLink {
+  color: #dc2626;
+}
+
+.okText {
+  color: #15803d;
+}
+
+.guidance {
+  background: #f8fafc;
+  border-left: 3px solid #2563eb;
+  padding: 8px 10px;
+  border-radius: 6px;
+  line-height: 1.5;
+}
+
+/* ID bindings */
+.bindingTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.bindingTable td {
+  padding: 6px 4px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.bindingTable td select {
+  width: 100%;
+}
+
+.bindingTable tr.selected {
+  background: #eff6ff;
+}
+
+.bindingForm {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr auto;
+  gap: 8px;
+}
+
+/* Episodes */
+.episodeList,
+.issueList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.episodeItem {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border: 0;
+  border-bottom: 1px solid #e2e8f0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.episodeItem:hover {
+  background: #f8fafc;
+}
+
+.episodeItem.selected {
+  background: #eff6ff;
+}
+
+.issueBadge {
+  padding: 3px 9px;
+  border-radius: 30px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.issueBadge.error {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.issueBadge.warning {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.issueBadge.ok {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.editorHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.participants {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.participants legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  padding: 0 4px;
+}
+
+.checkLabel {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.timeRows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.timeRow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.timeRow p {
+  margin: 2px 0 0;
+}
+
+.timeRow .rowActions {
+  grid-column: 1 / -1;
+}
+
+.timeValue {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  align-self: center;
+}
+
+.timeValue.unset {
+  color: #94a3b8;
+  font-weight: normal;
+}
+
+.issueList li {
+  padding: 6px 0;
+  font-size: 14px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.issueList li.error {
+  color: #991b1b;
+}
+
+.issueList li.warning {
+  color: #92400e;
+}
+
+@media (max-width: 1050px) {
+  .annotationLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .playerColumn {
+    position: static;
+  }
+}

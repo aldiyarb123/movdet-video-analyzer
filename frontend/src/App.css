@@ -322,3 +322,8 @@ select {
 .historyTable tr.lastJob {
   background: #eff6ff;
 }
+
+/* DIP-50: the annotation screen needs room for the player and the panels */
+.container.wideContainer {
+  max-width: 1440px;
+}

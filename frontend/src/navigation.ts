@@ -1,15 +1,22 @@
-// Minimal hash routing: "#/jobs/<id>" opens a job, anything else is the upload page.
+// Minimal hash routing: "#/jobs/<id>" opens a job, "#/jobs/<id>/annotate" its
+// annotation screen (DIP-50), anything else is the upload page.
 // The hash survives page reloads; the last opened job is also kept in localStorage.
 
 import { useSyncExternalStore } from "react";
 
-export type Route = { page: "upload" } | { page: "job"; jobId: string };
+export type Route =
+  | { page: "upload" }
+  | { page: "job"; jobId: string }
+  | { page: "annotate"; jobId: string };
 
 const LAST_JOB_KEY = "motionscope.lastJobId";
 
 export function parseRoute(hash: string): Route {
-  const match = /^#\/jobs\/([^/?#]+)$/.exec(hash);
-  if (match) return { page: "job", jobId: decodeURIComponent(match[1]) };
+  const match = /^#\/jobs\/([^/?#]+)(\/annotate)?$/.exec(hash);
+  if (match) {
+    const jobId = decodeURIComponent(match[1]);
+    return match[2] ? { page: "annotate", jobId } : { page: "job", jobId };
+  }
   return { page: "upload" };
 }
 
@@ -26,6 +33,11 @@ export function useRoute(): Route {
 export function openJob(jobId: string): void {
   rememberLastJob(jobId);
   window.location.hash = `#/jobs/${encodeURIComponent(jobId)}`;
+}
+
+export function openAnnotation(jobId: string): void {
+  rememberLastJob(jobId);
+  window.location.hash = `#/jobs/${encodeURIComponent(jobId)}/annotate`;
 }
 
 export function openUpload(): void {
