@@ -27,6 +27,7 @@ import numpy as np
 from src.data.aa_cache import config_hash, git_commit
 from src.data.aa_features import read_feature_cache
 from src.data.aa_labels import load_dataset
+from src.data.aa_provenance import training_fingerprint
 from src.data.aa_windows import WindowSummary, build_windows
 from src.evaluation.aa_baseline import DistanceVelocityBaseline, LogisticBaseline
 from src.evaluation.aa_benchmark import MATCHING_RULES, Split
@@ -140,7 +141,7 @@ def test_manifest(recordings, data_config) -> list[dict]:
 
 
 # --------------------------------------------------------------------- audits
-def audit(meta: dict, manifest, recordings, splits: dict[str, Split]) -> list[dict]:
+def audit(meta: dict, manifest, recordings, splits: dict[str, Split], cache_dir: Path) -> list[dict]:
     checks = []
 
     def check(name, ok, detail):
@@ -162,7 +163,7 @@ def audit(meta: dict, manifest, recordings, splits: dict[str, Split]) -> list[di
             and np.allclose(manifest.normalization.std, std, atol=1e-6))
     check("normalization_train_only", same, "artifact mean/std equal the DIP-53 train-only statistics")
 
-    expected_data = f"{meta['config_hash']}@{meta['git_commit'][:12]}"
+    expected_data = f"{training_fingerprint(cache_dir, meta)[:32]}@{meta['git_commit'][:12]}"
     check("artifact_trained_on_this_data", manifest.training.data_version == expected_data,
           f"artifact {manifest.training.data_version} vs cache {expected_data}")
     same_extractor = (FeatureConfig(**manifest.feature_config).to_dict()
@@ -316,7 +317,7 @@ def run(config_path: Path, rerun_reason: str | None) -> int:
               "--rerun-reason \"...\" (it is logged).", file=sys.stderr)
         return 1
 
-    checks = audit(meta, gru.manifest, recordings, splits)
+    checks = audit(meta, gru.manifest, recordings, splits, cache_dir)
     horizons = tuple(float(h) for h in data_cfg["horizons_s"])
     checks.append(causality_check(gru, caches, horizons))
     lat = latency_stats(cfg.get("latency_records"))
@@ -361,7 +362,7 @@ def run(config_path: Path, rerun_reason: str | None) -> int:
     ]
     results["versions"] = {"model_version": gru.manifest.model_version,
                            "weights_sha256": gru.manifest.weights_sha256,
-                           "data_version": f"{meta['config_hash']}@{meta['git_commit'][:12]}",
+                           "data_version": gru.manifest.training.data_version,
                            "baseline_results_sha256": sha256_file(cfg["baseline_results"]),
                            "feature_schema": meta["feature_schema"]["schema_version"]}
     results["reproduce"] = [f"python -m src.data.aa_build --config {cfg['data_config']}",
