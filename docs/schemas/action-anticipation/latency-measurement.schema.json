@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://movdet-video-analyzer/schemas/action-anticipation/latency-measurement.schema.json",
+  "title": "Action Anticipation Latency Measurement",
+  "description": "Records frontend-measured end-to-end latency for an observation request.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "request_id",
+    "system_latency_ms"
+  ],
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique request identifier shared with the corresponding observation and forecast."
+    },
+    "system_latency_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Elapsed time in milliseconds from immediately before the frontend sends the observation until it receives the forecast response. Measured using performance.now()."
+    }
+  }
+}
