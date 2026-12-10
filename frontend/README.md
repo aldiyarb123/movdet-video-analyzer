@@ -83,3 +83,34 @@ and exporting it again. `src/api/aa/annotation.schema.json` is a copy of
 copies `frontend/`); a unit test fails if they differ. The export fixture in
 `src/api/aa/__fixtures__/` is checked by `tests/test_frontend_label_export.py`
 with the real loader.
+
+## Forecast settings (DIP-55)
+
+The upload screen has a **Source** switch (video file or configured camera) and a
+**Forecast mode** block. Forecasting is off by default; then the request has no
+`features`/`anticipation` keys, so job creation also works on a backend without
+DIP-52/58.
+
+| UI | Sent to the backend |
+|---|---|
+| Extract pose/interaction features + target objects | `features.enabled`, `features.target_classes` (laptop/backpack/suitcase); `person` and the targets are added to `classes` |
+| Forecast pickup / handover | `anticipation.enabled`, `model_id`, `device` (GRU), `horizons_s` (0.5/1/2, limited to the selected model's horizons from `GET /api/anticipation/models`) |
+| Show actions pickup/handover | Nothing: a display filter kept in this browser; the model always scores both |
+| Camera source, vision device | `POST /api/cameras` `source_id`, `device` with the same `settings` |
+
+Client checks mirror `src/backend/schemas.py`; backend errors are shown with
+their detail: 422 messages, 503 `detail.code` (e.g. `model_not_found`,
+`device_unavailable`), 404/409 for cameras. The last form is restored per source
+from localStorage; **Reuse these settings** in the viewer copies a job's stored
+settings back into the form. A started camera shows its status, `error_code` and
+stored settings (live view: DIP-59).
+
+For a finished job with anticipation the viewer reads `GET /api/jobs/{id}/forecasts`
+(NDJSON). Each `forecast_frame` line is validated against
+`src/api/aa/runtime-forecast.schema.json`, a copy of
+`docs/schemas/action-anticipation/runtime-forecast.schema.json` from the
+`DIP-58-team-integration` branch; the copy-equality test runs once that file is
+in `docs/schemas`. The summary keeps `no_event` and `insufficient_data` apart,
+lists insufficient-data reasons (warm-up, disappeared object, possible ID switch…)
+and shows scores as `score 0.71 (threshold 0.60)` — a softmax score, never a
+percentage or calibrated probability.
