@@ -3,7 +3,7 @@ import { useState } from "react";
 import {
   createJob,
   type AnalysisSettings,
-  type JobResponse,
+  type Job,
 } from "./api/jobs";
 import ResultsViewer from "./components/ResultsViewer";
 import "./App.css";
@@ -15,9 +15,9 @@ function App() {
   const [classes, setClasses] = useState<string[]>(["person", "car"]);
   const [confidence, setConfidence] = useState(0.35);
   const [motionThreshold, setMotionThreshold] = useState(25);
-  const [tracker, setTracker] = useState("bytetrack");
+  const [tracker, setTracker] = useState<AnalysisSettings["tracker"]>("bytetrack");
   const [loading, setLoading] = useState(false);
-  const [job, setJob] = useState<JobResponse | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState("");
 
   // DIP-18: Navigation between upload and results viewer
@@ -271,7 +271,7 @@ function App() {
               id="tracker"
               value={tracker}
               onChange={(event) =>
-                setTracker(event.target.value)
+                setTracker(event.target.value as AnalysisSettings["tracker"])
               }
             >
               <option value="bytetrack">
