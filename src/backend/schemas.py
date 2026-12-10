@@ -33,6 +33,23 @@ class FeatureSettings(BaseModel):
         default_factory=lambda: ["laptop", "backpack", "suitcase"], min_length=1, max_length=3)
 
 
+class AnticipationSettings(BaseModel):
+    """DIP-58: only installed model IDs; no client-supplied paths or test weights."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    model_id: str = Field("action-gru-v1", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    device: Literal["cpu", "mps", "cuda:0"] = "cpu"
+    horizons_s: list[float] = Field(default_factory=lambda: [1.0], min_length=1, max_length=3)
+
+    @field_validator("horizons_s")
+    @classmethod
+    def _horizons(cls, values):
+        if len(set(values)) != len(values) or any(v not in (0.5, 1.0, 2.0) for v in values):
+            raise ValueError("horizons_s must be a unique subset of 0.5, 1 and 2 seconds")
+        return values
+
+
 class AnalysisSettings(BaseModel):
     """FR-02: analysis settings. Omitted fields get defaults; out-of-range values are rejected."""
 
@@ -43,9 +60,12 @@ class AnalysisSettings(BaseModel):
     backend: Literal["yolo", "mog2"] = Field("yolo", description="yolo = main pipeline, mog2 = baseline B0")
     motion: MotionSettings = Field(default_factory=MotionSettings)
     features: FeatureSettings = Field(default_factory=FeatureSettings)
+    anticipation: AnticipationSettings = Field(default_factory=AnticipationSettings)
 
     @model_validator(mode="after")
     def _feature_inputs(self):
+        if self.anticipation.enabled and not self.features.enabled:
+            raise ValueError("anticipation requires features.enabled=true")
         if self.features.enabled:
             if self.backend != "yolo":
                 raise ValueError("features require backend=yolo")

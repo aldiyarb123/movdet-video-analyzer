@@ -3,6 +3,7 @@
 *.pem
 *.key
 config/*.local.yaml
+config/*.local.json
 
 # Python
 __pycache__/
@@ -30,6 +31,7 @@ uploads/
 !tests/fixtures/*.mp4
 
 # Model weights
+/models/
 *.pt
 *.onnx
 *.engine
