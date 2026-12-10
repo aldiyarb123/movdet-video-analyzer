@@ -327,3 +327,186 @@ select {
 .container.wideContainer {
   max-width: 1440px;
 }
+
+/* DIP-55: source tabs, forecast mode, camera session, forecast summary */
+.sourceTabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sourceTab {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: white;
+  font: inherit;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+
+.sourceTab.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.cameraSource select {
+  width: 100%;
+}
+
+.forecastPanel {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.forecastPanel h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.switchLabel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.locked {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.checkChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 30px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.checkChip.disabled {
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+.forecastGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.forecastGrid label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.warningText {
+  color: #b45309;
+}
+
+.cameraCard {
+  margin-top: 24px;
+  min-height: auto;
+}
+
+.cameraCard h3 {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+
+.cameraState.state-streaming {
+  color: #15803d;
+}
+
+.cameraState.state-failed {
+  color: #dc2626;
+}
+
+.settingsEcho {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.settingsRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.forecastSummary {
+  margin-top: 22px;
+}
+
+.forecastSummary h3 {
+  font-size: 15px;
+  margin: 18px 0 8px;
+}
+
+.stateTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+.stateTable td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.stateCount {
+  width: 60px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stateTable .state-forecast .stateCount {
+  color: #1d4ed8;
+}
+
+.stateTable .state-insufficient_data .stateCount {
+  color: #b45309;
+}
+
+.reasonList,
+.forecastList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.stateBadge {
+  padding: 2px 8px;
+  border-radius: 30px;
+  font-size: 12px;
+}
+
+.stateBadge.forecast {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.stateBadge.below {
+  color: #475569;
+  background: #f1f5f9;
+}

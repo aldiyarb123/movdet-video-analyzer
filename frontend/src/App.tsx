@@ -1,23 +1,65 @@
 
-import { useEffect, useState } from "react";
-import { createJob, type AnalysisSettings } from "./api/jobs";
+import { useEffect, useMemo, useState } from "react";
+import {
+  buildAnalysisSettings,
+  checkForecastForm,
+  describeForecastError,
+  loadAnalysisBase,
+  loadForecastForm,
+  loadForecastSource,
+  reuseSettings,
+  saveAnalysisBase,
+  saveForecastForm,
+  saveForecastSource,
+  type ForecastForm,
+  type ForecastSource,
+} from "./api/aa/forecastSettings";
+import { listAnticipationModels, type ModelsResponse } from "./api/aa/models";
+import {
+  TERMINAL_CAMERA_STATES,
+  listCameraSources,
+  listCameras,
+  startCamera,
+  type CameraSourceInfo,
+} from "./api/cameras";
+import { createJob, getHealth, type AnalysisSettings, type AnalysisSettingsInput, type InferenceDevice } from "./api/jobs";
+import CameraSessionCard from "./components/CameraSessionCard";
 import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
+import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
 import { openAnnotation, openJob, openUpload, readLastJob, rememberLastJob, useRoute } from "./navigation";
 import "./App.css";
 
 // laptop/backpack/suitcase: target objects of action anticipation (DIP-47, DIP-50).
 const objectClasses = ["person", "car", "bicycle", "truck", "bus", "laptop", "backpack", "suitcase"];
 
+const savedBase = loadAnalysisBase();
+
 function App() {
   const [video, setVideo] = useState<File | null>(null);
-  const [classes, setClasses] = useState<string[]>(["person", "car"]);
-  const [confidence, setConfidence] = useState(0.35);
-  const [motionThreshold, setMotionThreshold] = useState(25);
-  const [tracker, setTracker] = useState<AnalysisSettings["tracker"]>("bytetrack");
+  const [classes, setClasses] = useState<string[]>(savedBase?.classes ?? ["person", "car"]);
+  const [confidence, setConfidence] = useState(savedBase?.confidence ?? 0.35);
+  const [motionThreshold, setMotionThreshold] = useState(savedBase?.motion.min_displacement_px ?? 25);
+  const [tracker, setTracker] = useState<AnalysisSettings["tracker"]>(savedBase?.tracker ?? "bytetrack");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // DIP-55: source and forecast mode, restored per source from this browser.
+  const [source, setSource] = useState<ForecastSource>(loadForecastSource);
+  const [forms, setForms] = useState<Record<ForecastSource, ForecastForm>>(() => ({
+    file: loadForecastForm("file"),
+    camera: loadForecastForm("camera"),
+  }));
+  const [models, setModels] = useState<ModelsResponse | null>(null);
+  const [modelsError, setModelsError] = useState("");
+  const [processor, setProcessor] = useState<string | null>(null);
+  const [cameraSources, setCameraSources] = useState<CameraSourceInfo[] | null>(null);
+  const [cameraSourcesError, setCameraSourcesError] = useState("");
+  const [cameraSourceId, setCameraSourceId] = useState("");
+  const [visionDevice, setVisionDevice] = useState<InferenceDevice>("cpu");
+  const [cameraId, setCameraId] = useState<string | null>(null);
+  const form = forms[source];
 
   // DIP-48: "#/jobs/<id>" opens a job; the hash survives page reloads.
   const route = useRoute();
@@ -26,6 +68,82 @@ function App() {
   useEffect(() => {
     if (routeJobId) rememberLastJob(routeJobId);
   }, [routeJobId]);
+
+  const onUploadPage = route.page === "upload";
+
+  // Backend capabilities for the forecast form; failures are shown, not hidden.
+  useEffect(() => {
+    if (!onUploadPage) return;
+    let active = true;
+    listAnticipationModels().then(
+      (data) => {
+        if (!active) return;
+        setModels(data);
+        setModelsError("");
+      },
+      (err: unknown) => active && setModelsError(err instanceof Error ? err.message : "Model list unavailable.")
+    );
+    getHealth().then(
+      (health) => active && setProcessor(health.processor),
+      () => active && setProcessor(null)
+    );
+    listCameraSources().then(
+      (list) => {
+        if (!active) return;
+        setCameraSources(list);
+        setCameraSourceId((current) => (list.some((s) => s.id === current) ? current : (list[0]?.id ?? "")));
+      },
+      (err: unknown) => active && setCameraSourcesError(err instanceof Error ? err.message : "Camera sources unavailable.")
+    );
+    // Reattach to a camera that is still running after a page reload.
+    listCameras().then(
+      (sessions) => {
+        const running = sessions.find((session) => !TERMINAL_CAMERA_STATES.includes(session.status));
+        if (active && running) setCameraId(running.id);
+      },
+      () => undefined
+    );
+    return () => {
+      active = false;
+    };
+  }, [onUploadPage]);
+
+  const check = useMemo(
+    () => checkForecastForm(form, { source, processor, models }),
+    [form, source, processor, models]
+  );
+
+  function chooseSource(next: ForecastSource) {
+    setSource(next);
+    saveForecastSource(next);
+    setError("");
+  }
+
+  function updateForm(next: ForecastForm) {
+    setForms((current) => ({ ...current, [source]: next }));
+    saveForecastForm(source, next);
+  }
+
+  function applyJobSettings(settings: AnalysisSettings) {
+    reuseSettings(settings);
+    setClasses([...settings.classes]);
+    setConfidence(settings.confidence);
+    setTracker(settings.tracker);
+    setMotionThreshold(settings.motion.min_displacement_px);
+    setForms((current) => ({ ...current, file: loadForecastForm("file") }));
+    setSource("file");
+    setVideo(null);
+    openUpload();
+  }
+
+  function baseSettings(): AnalysisSettingsInput {
+    return {
+      classes,
+      confidence,
+      tracker,
+      motion: { min_displacement_px: motionThreshold, window_frames: 15 },
+    };
+  }
 
   function handleFile(file?: File) {
     setError("");
@@ -62,34 +180,38 @@ function App() {
   ) {
     event.preventDefault();
 
-    if (!video || classes.length === 0 || loading) return;
+    if (classes.length === 0 || loading || check.errors.length > 0) return;
+    if (source === "file" && !video) return;
+    if (source === "camera" && !cameraSourceId) return;
 
-    const settings: AnalysisSettings = {
-      classes,
-      confidence,
-      tracker,
-      motion: {
-        min_displacement_px: motionThreshold,
-        window_frames: 15,
-      },
-    };
+    const base = baseSettings();
+    const settings = buildAnalysisSettings(base, form);
+    saveAnalysisBase(base);
 
     setLoading(true);
     setError("");
 
     try {
-      const job = await createJob(video, settings);
-      openJob(job.id);
+      if (source === "file" && video) {
+        const job = await createJob(video, settings);
+        openJob(job.id);
+      } else {
+        const camera = await startCamera({ source_id: cameraSourceId, settings, device: visionDevice });
+        setCameraId(camera.id);
+      }
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "An unexpected error occurred."
-      );
+      setError(describeForecastError(err, source));
     } finally {
       setLoading(false);
     }
   }
+
+  const noCameraSource = source === "camera" && (cameraSources?.length === 0 || !cameraSourceId);
+  const submitDisabled =
+    classes.length === 0 ||
+    loading ||
+    check.errors.length > 0 ||
+    (source === "file" ? !video : noCameraSource || cameraId !== null);
 
   // DIP-48: Results of one job
   if (route.page === "job") {
@@ -108,6 +230,7 @@ function App() {
             jobId={route.jobId}
             onBack={openUpload}
             onAnnotate={() => openAnnotation(route.jobId)}
+            onReuseSettings={applyJobSettings}
           />
         </main>
       </div>
@@ -156,8 +279,58 @@ function App() {
 
         <form onSubmit={handleSubmit} className="layout">
           <section className="card">
-            <h2>1. Upload Video</h2>
+            <h2>1. Source</h2>
 
+            <div className="sourceTabs" role="tablist">
+              {(["file", "camera"] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={source === value}
+                  className={source === value ? "sourceTab active" : "sourceTab"}
+                  onClick={() => chooseSource(value)}
+                >
+                  {value === "file" ? "Video file" : "Camera"}
+                </button>
+              ))}
+            </div>
+
+            {source === "camera" ? (
+              <div className="cameraSource">
+                {cameraSourcesError && <p className="errorText">Camera sources unavailable: {cameraSourcesError}</p>}
+                {cameraSources?.length === 0 && (
+                  <p className="errorText">No camera sources are configured on the server.</p>
+                )}
+                {cameraSources && cameraSources.length > 0 && (
+                  <>
+                    <label className="fieldLabel" htmlFor="cameraSource">Camera source</label>
+                    <select id="cameraSource" value={cameraSourceId} onChange={(event) => setCameraSourceId(event.target.value)}>
+                      {cameraSources.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.label} ({item.kind}, {item.id})
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                <label className="fieldLabel" htmlFor="visionDevice">Vision device (YOLO)</label>
+                <select id="visionDevice" value={visionDevice} onChange={(event) => setVisionDevice(event.target.value as InferenceDevice)}>
+                  <option value="cpu">cpu</option>
+                  <option value="mps">mps</option>
+                  <option value="cuda:0">cuda:0</option>
+                </select>
+                <div className="infoBox">
+                  <strong>How it works</strong>
+                  <p>
+                    The settings are sent with <code>POST /api/cameras</code> and stored with the camera session.
+                    Camera processing always uses YOLO, independent of <code>MOVDET_PROCESSOR</code>. The live view is
+                    DIP-59.
+                  </p>
+                </div>
+              </div>
+            ) : (
+            <>
             <label
               className="uploadArea"
               htmlFor="videoUpload"
@@ -211,6 +384,8 @@ function App() {
                 the backend service.
               </p>
             </div>
+            </>
+            )}
           </section>
 
           <section className="card">
@@ -310,21 +485,36 @@ function App() {
               </option>
             </select>
 
+            <ForecastSettingsPanel
+              source={source}
+              form={form}
+              onChange={updateForm}
+              models={models}
+              modelsError={modelsError}
+              check={check}
+              classes={classes}
+            />
+
             <button
               type="submit"
               className="primaryButton"
-              disabled={
-                !video ||
-                classes.length === 0 ||
-                loading
-              }
+              disabled={submitDisabled}
             >
               {loading
                 ? "Sending to API..."
-                : "Start Analysis"}
+                : source === "camera"
+                  ? "Start Camera"
+                  : "Start Analysis"}
             </button>
+            {source === "camera" && cameraId && (
+              <p className="hint">A camera session is open below; stop and close it to start another.</p>
+            )}
           </section>
         </form>
+
+        {cameraId && (
+          <CameraSessionCard key={cameraId} cameraId={cameraId} onClose={() => setCameraId(null)} />
+        )}
 
         {error && (
           <div

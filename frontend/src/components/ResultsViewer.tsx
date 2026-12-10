@@ -8,11 +8,14 @@ import {
   getTracks,
   jobVideoUrl,
   watchJob,
+  type AnalysisSettings,
   type Job,
   type JobStatus,
   type Track,
   type TracksResponse,
 } from "../api/jobs";
+import ForecastSummaryPanel from "./aa/ForecastSummaryPanel";
+import { frameAtTime } from "./overlayGeometry";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
 import "./ResultsViewer.css";
 
@@ -20,6 +23,8 @@ interface ResultsViewerProps {
   jobId: string;
   onBack: () => void;
   onAnnotate: () => void;
+  /** DIP-55: open the upload form with this job's settings. */
+  onReuseSettings: (settings: AnalysisSettings) => void;
 }
 
 const STATUS_LABELS: Record<JobStatus, string> = {
@@ -46,7 +51,7 @@ function movingLabel(moving: boolean | null): { text: string; className: string 
   return { text: "Unknown", className: "unknownTag" };
 }
 
-export default function ResultsViewer({ jobId, onBack, onAnnotate }: ResultsViewerProps) {
+export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettings }: ResultsViewerProps) {
   const [job, setJob] = useState<Job | null>(null);
   const [watchError, setWatchError] = useState<ApiError | null>(null);
   const [watchAttempt, setWatchAttempt] = useState(0);
@@ -214,6 +219,24 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate }: ResultsView
                 ({job.summary.tracks_moving} moving)
               </p>
             )}
+            <div className="settingsRow">
+              <span className="hint">
+                Settings: {job.settings.classes.join(", ")} · features{" "}
+                {job.settings.features?.enabled ? `on (${job.settings.features.target_classes.join(", ")})` : "off"} ·
+                forecast{" "}
+                {job.settings.anticipation?.enabled
+                  ? `on (${job.settings.anticipation.model_id}, ${job.settings.anticipation.device}, ` +
+                    `${job.settings.anticipation.horizons_s.join("/")} s)`
+                  : "off"}
+              </span>
+              <button
+                type="button"
+                className="linkButton"
+                onClick={() => onReuseSettings(job.settings)}
+              >
+                Reuse these settings
+              </button>
+            </div>
           </>
         )}
       </section>
@@ -326,6 +349,13 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate }: ResultsView
             )}
           </section>
         </div>
+      )}
+
+      {isDone && job?.settings.anticipation?.enabled && (
+        <ForecastSummaryPanel
+          jobId={jobId}
+          onSeekTime={(seconds) => tracks && playerRef.current?.seekToFrame(frameAtTime(seconds, tracks.fps, tracks.frames))}
+        />
       )}
     </div>
   );
