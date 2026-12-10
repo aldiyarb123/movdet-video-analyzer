@@ -1,6 +1,7 @@
 // API client for analysis jobs. Types mirror src/backend/schemas.py
 // (docs/api/openapi.json); screens use only the src/api modules to talk to the backend.
 
+import type { AlertSettings } from "./aa/alerts";
 import { API_BASE_URL, ApiError, isRecord, readJson, request } from "./http";
 
 export { ApiError, type ApiErrorKind } from "./http";
@@ -52,12 +53,15 @@ export interface AnalysisSettings {
   motion: MotionSettings;
   features?: FeatureSettings;
   anticipation?: AnticipationSettings;
+  /** DIP-60 persistent alerts (opt-in); absent on a backend without DIP-60. */
+  alerts?: AlertSettings;
 }
 
 /** Settings sent with a new job or camera; omitted fields get backend defaults. */
-export type AnalysisSettingsInput = Omit<AnalysisSettings, "features" | "anticipation"> & {
+export type AnalysisSettingsInput = Omit<AnalysisSettings, "features" | "anticipation" | "alerts"> & {
   features?: Partial<FeatureSettings>;
   anticipation?: Partial<AnticipationSettings>;
+  alerts?: Partial<AlertSettings>;
 };
 
 export interface JobSummary {

@@ -1,11 +1,12 @@
 // DIP-59: live camera view. Each JPEG is drawn with the detections and poses of
 // the same frame message, then acknowledged; connection loss, stale frames and
 // stops are shown explicitly and old data is never presented as current.
-// DIP-61: active forecast alerts highlight their object/participant track IDs
+// DIP-61: active forecast groups highlight their object/participant track IDs
 // in the current frame of the same connection; a new connection drops them.
+// Packet alert_ids (DIP-60) are references to saved history, not new notifications.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTracker, saveAlerts, type ForecastAlert } from "../../api/aa/alerts";
+import { getAlert, type AlertResource } from "../../api/aa/alerts";
 import { describeCode, describeForecastError, loadForecastForm } from "../../api/aa/forecastSettings";
 import type { ForecastAction, ForecastRecord } from "../../api/aa/forecasts";
 import { openCameraStream, type DecodedImage } from "../../api/cameraStream";
@@ -20,9 +21,10 @@ import {
   type LiveState,
 } from "./liveState";
 import { drawLiveFrame, type DrawOptions } from "./drawLiveFrame";
-import AlertCard from "../aa/AlertCard";
+import ForecastGroupCard from "../aa/ForecastGroupCard";
+import { DEFAULT_GROUPING_WINDOW_S, ForecastGroups, savedAlertFor, type ForecastGroup } from "../aa/forecastGroups";
 import CandidatesPanel from "../aa/CandidatesPanel";
-import { highlightsFromAlerts } from "../aa/forecastHighlights";
+import { highlightsFromGroups } from "../aa/forecastHighlights";
 import "./LiveCameraView.css";
 
 interface LiveCameraViewProps {
@@ -73,28 +75,46 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
   const optionsRef = useRef<DrawOptions>({ showBoxes, showPoses, keypointConfidence: KEYPOINT_CONFIDENCE });
   const sizeRef = useRef(stageSize);
 
-  // DIP-61 forecasts: tracker of active alerts for the current connection.
-  const [tracker] = useState(() => new AlertTracker());
+  // DIP-61 forecasts: on-screen groups for the current connection (timing and
+  // expiry by forecast), plus saved DIP-60 alerts referenced by packet alert_ids.
+  const [tracker] = useState(() => new ForecastGroups(DEFAULT_GROUPING_WINDOW_S));
   const trackerConnection = useRef<number | null>(null);
   const lastSourceTime = useRef(0);
-  const [alerts, setAlerts] = useState<ForecastAlert[]>([]);
-  const alertsRef = useRef<ForecastAlert[]>([]);
+  const [groups, setGroups] = useState<ForecastGroup[]>([]);
+  const groupsRef = useRef<ForecastGroup[]>([]);
   const [sampled, setSampled] = useState<SampledForecasts | null>(null);
   const [actions] = useState<ReadonlySet<ForecastAction>>(() => new Set(loadForecastForm("camera").displayActions));
+  const [savedAlerts, setSavedAlerts] = useState<AlertResource[]>([]);
+  const requestedAlerts = useRef(new Set<string>());
+  const [groupingWindow, setGroupingWindow] = useState(DEFAULT_GROUPING_WINDOW_S);
 
-  const publishAlerts = useCallback(
-    (changed: ForecastAlert[]) => {
-      if (changed.length) void saveAlerts(changed);
-      alertsRef.current = tracker.list();
-      setAlerts(alertsRef.current);
-    },
-    [tracker]
-  );
+  const publishGroups = useCallback(() => {
+    groupsRef.current = tracker.list();
+    setGroups(groupsRef.current);
+  }, [tracker]);
 
-  const dropAlerts = useCallback(() => {
-    publishAlerts(tracker.clear());
+  const dropGroups = useCallback(() => {
+    tracker.clear();
+    requestedAlerts.current.clear();
+    setSavedAlerts([]);
+    publishGroups();
     setSampled(null);
-  }, [publishAlerts, tracker]);
+  }, [publishGroups, tracker]);
+
+  /** Read each referenced history alert once; references never create new cards. */
+  const resolveAlertIds = useCallback((ids: readonly string[], connectionId: number) => {
+    for (const id of ids) {
+      if (requestedAlerts.current.has(id)) continue;
+      requestedAlerts.current.add(id);
+      getAlert(id).then(
+        (alert) => {
+          if (trackerConnection.current !== connectionId) return;
+          setSavedAlerts((current) => [...current, alert]);
+        },
+        () => undefined // the card simply stays "not saved"; the log (DIP-62) shows history
+      );
+    }
+  }, []);
 
   const send = useCallback((event: LiveEvent) => {
     shadow.current = liveReducer(shadow.current, event);
@@ -112,8 +132,13 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
         const ended = ["stopping", "stopped", "failed"].includes(status.status);
         const newConnection = trackerConnection.current !== null && status.connection_id > trackerConnection.current;
         if (ended || newConnection) {
-          dropAlerts();
+          dropGroups();
           trackerConnection.current = ended ? null : status.connection_id;
+        }
+        const windowS = status.settings.settings.alerts?.grouping_window_s;
+        if (typeof windowS === "number" && windowS !== tracker.groupingWindow) {
+          tracker.setGroupingWindow(windowS);
+          setGroupingWindow(windowS);
         }
         send({ type: "status", status, now: performance.now() });
       },
@@ -129,14 +154,17 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
         imageRef.current?.close();
         imageRef.current = image;
 
-        // Forecast alerts never cross connections.
+        // Forecast groups never cross connections.
         if (trackerConnection.current !== frame.connection_id) {
-          if (trackerConnection.current !== null) dropAlerts();
+          if (trackerConnection.current !== null) dropGroups();
           trackerConnection.current = frame.connection_id;
         }
         const now = performance.now();
         lastSourceTime.current = frame.timestamp_s;
-        publishAlerts([...tracker.expire(frame.timestamp_s, now), ...tracker.ingest(frame.forecasts, now)]);
+        tracker.expire(frame.timestamp_s, now);
+        tracker.ingest(frame.forecasts, now);
+        publishGroups();
+        if (frame.alert_ids?.length) resolveAlertIds(frame.alert_ids, frame.connection_id);
         if (frame.anticipation.state !== "not_sampled") {
           setSampled({ state: frame.anticipation.state, frame_id: frame.frame_id, timestamp_s: frame.timestamp_s, forecasts: frame.forecasts });
         }
@@ -144,7 +172,7 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
         const canvas = canvasRef.current;
         if (canvas) {
           const mode = shadow.current.status?.stale ? "dim" : "live";
-          const highlights = highlightsFromAlerts(alertsRef.current, frame.source_id, presentTrackIds(frame), actions);
+          const highlights = highlightsFromGroups(groupsRef.current, frame.source_id, presentTrackIds(frame), actions);
           drawLiveFrame(canvas, sizeRef.current.width, sizeRef.current.height, image, meta, mode, {
             ...optionsRef.current,
             highlights,
@@ -159,17 +187,16 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
       imageRef.current?.close();
       imageRef.current = null;
     };
-  }, [actions, cameraId, dropAlerts, publishAlerts, send, tracker]);
+  }, [actions, cameraId, dropGroups, publishGroups, resolveAlertIds, send, tracker]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = performance.now();
-      const ended = tracker.expire(lastSourceTime.current, now);
-      if (ended.length) publishAlerts(ended);
+      if (tracker.expire(lastSourceTime.current, now)) publishGroups();
       send({ type: "tick", now });
     }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [publishAlerts, send, tracker]);
+  }, [publishGroups, send, tracker]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -183,8 +210,8 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
 
   const view = deriveView(state);
   const highlights = useMemo(
-    () => (state.frame ? highlightsFromAlerts(alerts, state.frame.source_id, presentTrackIds(state.frame), actions) : new Map()),
-    [alerts, state.frame, actions]
+    () => (state.frame ? highlightsFromGroups(groups, state.frame.source_id, presentTrackIds(state.frame), actions) : new Map()),
+    [groups, state.frame, actions]
   );
 
   // Redraw on state changes (stale, reconnect, stop…), resize and overlay toggles.
@@ -240,6 +267,7 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
   }
 
   const frame = state.frame;
+  const shownGroups = groups.filter((group) => actions.has(group.first.action));
   const metrics = { ...status?.metrics, ...frame?.metrics };
   const warmup = (frame?.interactions ?? []).some((i) => i.data_quality.some((flag) => WARMUP_FLAGS.has(flag)));
   const featuresOn = status?.settings.settings.features?.enabled === true;
@@ -358,17 +386,20 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
             ) : (
               <>
                 <p className="hint">
-                  Showing {[...actions].join(" and ") || "no actions"} (display filter). Alerts end when their horizon
-                  passes; they never mean the action happened.
+                  Showing {[...actions].join(" and ") || "no actions"} (display filter). Cards end when their horizon
+                  passes; they never mean the action happened.{" "}
+                  {status?.settings.settings.alerts?.enabled
+                    ? "Alerts are saved to history (DIP-60); a saved card shows its alert ID."
+                    : "Alerts are not saved for this camera."}
                 </p>
-                {alerts.filter((alert) => actions.has(alert.action)).length === 0 && (
-                  <p className="emptyText">No active forecast alerts.</p>
-                )}
-                {alerts
-                  .filter((alert) => actions.has(alert.action))
-                  .map((alert) => (
-                    <AlertCard key={alert.alert_id} alert={alert} />
-                  ))}
+                {shownGroups.length === 0 && <p className="emptyText">No active forecasts.</p>}
+                {shownGroups.map((group) => (
+                  <ForecastGroupCard
+                    key={group.id}
+                    group={group}
+                    savedAlertId={savedAlertFor(group, savedAlerts, groupingWindow)?.id ?? null}
+                  />
+                ))}
                 <h3 className="subheading">Latest sampled candidates</h3>
                 <CandidatesPanel
                   frameState={sampled?.state ?? null}

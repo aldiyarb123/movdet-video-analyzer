@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { AlertTracker } from "../../api/aa/alerts";
 import type { ForecastFrame, ForecastRecord } from "../../api/aa/forecasts";
-import { expectationText, highlightsByFrame, highlightsFromAlerts } from "./forecastHighlights";
+import { ForecastGroups } from "./forecastGroups";
+import { expectationText, highlightsByFrame, highlightsFromGroups } from "./forecastHighlights";
 
 function record(overrides: Partial<ForecastRecord>): ForecastRecord {
   return {
@@ -19,25 +19,25 @@ function record(overrides: Partial<ForecastRecord>): ForecastRecord {
 const both = new Set(["pickup", "handover"] as const);
 
 describe("live highlights", () => {
-  const tracker = new AlertTracker();
-  tracker.ingest([record({})], 0);
-  const alerts = tracker.list();
+  const groups = new ForecastGroups();
+  groups.ingest([record({})], 0);
+  const active = groups.list();
 
   it("highlights object and participants present in the current frame, with the issue frame", () => {
-    const map = highlightsFromAlerts(alerts, "cam/connection-1", new Set([3, 5, 7, 9]), both);
+    const map = highlightsFromGroups(active, "cam/connection-1", new Set([3, 5, 7, 9]), both);
     expect([...map.keys()].sort()).toEqual([3, 5, 7]);
-    expect(map.get(7)).toMatchObject({ role: "object", label: "Handover expected within 1 s · issued at frame 40" });
+    expect(map.get(7)).toMatchObject({ role: "object", label: "Handover expected in 1 s · issued at frame 40" });
     expect(map.get(3)?.role).toBe("person");
   });
 
   it("does not highlight IDs missing from the current frame", () => {
-    expect([...highlightsFromAlerts(alerts, "cam/connection-1", new Set([3]), both).keys()]).toEqual([3]);
-    expect(highlightsFromAlerts(alerts, "cam/connection-1", new Set(), both).size).toBe(0);
+    expect([...highlightsFromGroups(active, "cam/connection-1", new Set([3]), both).keys()]).toEqual([3]);
+    expect(highlightsFromGroups(active, "cam/connection-1", new Set(), both).size).toBe(0);
   });
 
   it("ignores alerts of another connection and actions hidden by the display filter", () => {
-    expect(highlightsFromAlerts(alerts, "cam/connection-2", new Set([3, 5, 7]), both).size).toBe(0);
-    expect(highlightsFromAlerts(alerts, "cam/connection-1", new Set([3, 5, 7]), new Set(["pickup"] as const)).size).toBe(0);
+    expect(highlightsFromGroups(active, "cam/connection-2", new Set([3, 5, 7]), both).size).toBe(0);
+    expect(highlightsFromGroups(active, "cam/connection-1", new Set([3, 5, 7]), new Set(["pickup"] as const)).size).toBe(0);
   });
 });
 
@@ -54,12 +54,13 @@ describe("recording highlights", () => {
       both
     );
     expect([...map.keys()]).toEqual([40]);
-    expect(map.get(40)?.get(7)?.label).toBe("Pickup expected within 1 s · issued at frame 40");
+    expect(map.get(40)?.get(7)?.label).toBe("Pickup expected in 1 s · issued at frame 40");
   });
 });
 
 describe("texts", () => {
-  it("use the shortest horizon and no percentages", () => {
-    expect(expectationText("pickup", [2, 0.5])).toBe("Pickup expected within 0.5 s");
+  it("state the horizon explicitly and use no percentages", () => {
+    expect(expectationText("pickup", 2)).toBe("Pickup expected in 2 s");
+    expect(expectationText("handover", 0.5)).toBe("Handover expected in 0.5 s");
   });
 });

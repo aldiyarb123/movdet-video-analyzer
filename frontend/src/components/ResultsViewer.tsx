@@ -14,10 +14,11 @@ import {
   type Track,
   type TracksResponse,
 } from "../api/jobs";
-import { alertEpisodes, alertsAt, saveAlerts } from "../api/aa/alerts";
 import { loadForecastForm, saveForecastForm } from "../api/aa/forecastSettings";
 import { getJobForecasts, type ForecastAction, type ForecastFrame, type ForecastOutput } from "../api/aa/forecasts";
-import AlertCard from "./aa/AlertCard";
+import ForecastGroupCard from "./aa/ForecastGroupCard";
+import { DEFAULT_GROUPING_WINDOW_S, groupsAt } from "./aa/forecastGroups";
+import SavedAlertsPanel from "./aa/SavedAlertsPanel";
 import CandidatesPanel from "./aa/CandidatesPanel";
 import { highlightsByFrame } from "./aa/forecastHighlights";
 import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSummaryPanel";
@@ -111,10 +112,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     let active = true;
     getJobForecasts(jobId).then(
       (output) => {
-        if (!active) return;
-        setForecasts(output);
-        // Mock alert history (DIP-60 pending): every episode of this finished job.
-        void saveAlerts(alertEpisodes(output.frames.flatMap((frame) => frame.forecasts)));
+        if (active) setForecasts(output);
       },
       (err: unknown) => {
         if (!active) return;
@@ -132,10 +130,13 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   const forecastHighlights = useMemo(() => highlightsByFrame(forecasts?.frames ?? [], actionSet), [forecasts, actionSet]);
   const currentTime = tracks && tracks.fps > 0 ? currentFrame / tracks.fps : 0;
   // Only forecasts observed up to the current time; seeking never reveals later ones.
-  const activeAlerts = useMemo(
-    () => alertsAt(forecastRecords, currentTime).filter((alert) => actionSet.has(alert.action)),
-    [forecastRecords, currentTime, actionSet]
+  const groupingWindow = job?.settings.alerts?.grouping_window_s ?? DEFAULT_GROUPING_WINDOW_S;
+  const alertsOn = job?.settings.alerts?.enabled === true;
+  const activeGroups = useMemo(
+    () => groupsAt(forecastRecords, currentTime, groupingWindow).filter((group) => actionSet.has(group.first.action)),
+    [forecastRecords, currentTime, groupingWindow, actionSet]
   );
+  const savedAlertFilters = useMemo(() => ({ source_kind: "file" as const, run_id: jobId }), [jobId]);
   const sampledFrame = useMemo(() => latestFrameAtOrBefore(forecasts?.frames ?? [], currentFrame), [forecasts, currentFrame]);
 
   function toggleDisplayAction(action: ForecastAction) {
@@ -411,12 +412,12 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           <h2>Forecasts at {currentTime.toFixed(2)} s</h2>
           <p className="hint">
             Only forecasts observed up to this moment. Boxes are highlighted on the frame where a forecast was issued;
-            an alert ends when its horizon passes and never means the action happened.
+            a card ends when its horizon passes and never means the action happened.
           </p>
-          {activeAlerts.length === 0 && <p className="emptyText">No active forecast alerts at this moment.</p>}
+          {activeGroups.length === 0 && <p className="emptyText">No active forecasts at this moment.</p>}
           <div className="alertGrid">
-            {activeAlerts.map((alert) => (
-              <AlertCard key={alert.alert_id} alert={alert} onSeek={seekToTime} />
+            {activeGroups.map((group) => (
+              <ForecastGroupCard key={group.id} group={group} onSeek={seekToTime} />
             ))}
           </div>
           <h3 className="subheading">Latest sampled candidates</h3>
@@ -427,6 +428,17 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
             forecasts={sampledFrame?.forecasts ?? []}
             actions={actionSet}
           />
+        </section>
+      )}
+
+      {isDone && anticipationOn && (
+        <section className="resultsCard forecastNow">
+          <h2>Saved alerts (history)</h2>
+          <p className="hint">
+            Alerts saved by the backend for this job (DIP-60). Time and score come from each alert's first forecast;
+            peak score and count are context only.
+          </p>
+          <SavedAlertsPanel filters={savedAlertFilters} enabled={alertsOn} onSeek={seekToTime} />
         </section>
       )}
 

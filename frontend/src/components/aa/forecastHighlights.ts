@@ -1,15 +1,13 @@
 // Which tracked boxes to highlight for forecasts (DIP-61).
 //
-// Live camera: while an alert is active, highlight the boxes whose track IDs
-// (object_id, person_ids) are present in the current frame of the same
-// connection, labelled with the original issue frame. A missing ID is not
-// highlighted; a new connection drops all alerts.
+// Live camera: while a forecast group is active, highlight the boxes whose
+// track IDs (object_id, person_ids) are present in the current frame of the
+// same connection, labelled with the original issue frame. A missing ID is not
+// highlighted; a new connection drops all groups.
 // Recording: highlight only on the frame where the forecast was issued.
 
-import type { ForecastAlert } from "../../api/aa/alerts";
 import type { ForecastAction, ForecastFrame } from "../../api/aa/forecasts";
-
-type HorizonsLike = readonly number[];
+import type { ForecastGroup } from "./forecastGroups";
 
 export interface Highlight {
   role: "object" | "person";
@@ -19,9 +17,15 @@ export interface Highlight {
 
 const ACTION_TEXT: Record<ForecastAction, string> = { pickup: "Pickup", handover: "Handover" };
 
-export function expectationText(action: ForecastAction, horizons: HorizonsLike): string {
-  const shortest = Math.min(...horizons);
-  return `${ACTION_TEXT[action]} expected within ${shortest} s`;
+/** UTC clock time of an ISO timestamp, e.g. "10:42:07 UTC". */
+export function utcTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : `${date.toISOString().slice(11, 19)} UTC`;
+}
+
+/** "Pickup expected in 1 s" — the horizon is always explicit. */
+export function expectationText(action: ForecastAction, horizonS: number): string {
+  return `${ACTION_TEXT[action]} expected in ${horizonS} s`;
 }
 
 function add(map: Map<number, Highlight>, id: number, highlight: Highlight) {
@@ -30,20 +34,20 @@ function add(map: Map<number, Highlight>, id: number, highlight: Highlight) {
   if (!existing || (existing.role === "person" && highlight.role === "object")) map.set(id, highlight);
 }
 
-/** Live: active alerts of this connection mapped to track IDs present in the current frame. */
-export function highlightsFromAlerts(
-  alerts: readonly ForecastAlert[],
+/** Live: active groups of this connection mapped to track IDs present in the current frame. */
+export function highlightsFromGroups(
+  groups: readonly ForecastGroup[],
   sourceId: string,
   presentTrackIds: ReadonlySet<number>,
   actions: ReadonlySet<ForecastAction>
 ): Map<number, Highlight> {
   const map = new Map<number, Highlight>();
-  for (const alert of alerts) {
-    if (alert.source_id !== sourceId || alert.status !== "active" || !actions.has(alert.action)) continue;
-    const label = `${expectationText(alert.action, alert.horizons_s)} · issued at frame ${alert.first_frame_id}`;
-    if (presentTrackIds.has(alert.object_id)) add(map, alert.object_id, { role: "object", action: alert.action, label });
-    for (const person of alert.person_ids) {
-      if (presentTrackIds.has(person)) add(map, person, { role: "person", action: alert.action, label });
+  for (const { first } of groups) {
+    if (first.source_id !== sourceId || !actions.has(first.action)) continue;
+    const label = `${expectationText(first.action, first.horizon_s)} · issued at frame ${first.frame_id}`;
+    if (presentTrackIds.has(first.object_id)) add(map, first.object_id, { role: "object", action: first.action, label });
+    for (const person of first.person_ids) {
+      if (presentTrackIds.has(person)) add(map, person, { role: "person", action: first.action, label });
     }
   }
   return map;
@@ -60,7 +64,7 @@ export function highlightsByFrame(
       if (record.state !== "forecast" || (record.action !== "pickup" && record.action !== "handover")) continue;
       if (!actions.has(record.action)) continue;
       const map = result.get(frame.frame_id) ?? new Map<number, Highlight>();
-      const label = `${expectationText(record.action, [record.horizon_s])} · issued at frame ${record.frame_id}`;
+      const label = `${expectationText(record.action, record.horizon_s)} · issued at frame ${record.frame_id}`;
       add(map, record.object_id, { role: "object", action: record.action, label });
       for (const person of record.person_ids) add(map, person, { role: "person", action: record.action, label });
       result.set(frame.frame_id, map);
