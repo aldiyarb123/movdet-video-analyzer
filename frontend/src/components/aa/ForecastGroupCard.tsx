@@ -3,6 +3,7 @@
 // the peak score are context. Never a percentage, never "happened".
 
 import { describeScore } from "../../api/aa/forecasts";
+import { openAlert } from "../../navigation";
 import type { ForecastGroup } from "./forecastGroups";
 import { expectationText, utcTime } from "./forecastHighlights";
 
@@ -43,7 +44,17 @@ export default function ForecastGroupCard({ group, savedAlertId, onSeek }: Forec
         </p>
       )}
       <p className="hint">
-        {savedAlertId ? <>Saved to history · alert <code>{savedAlertId}</code></> : "Not saved to history"} · window ends{" "}
+        {savedAlertId ? (
+          <>
+            Saved to history ·{" "}
+            <button type="button" className="linkButton" onClick={() => openAlert(savedAlertId)}>
+              open alert {savedAlertId}
+            </button>
+          </>
+        ) : (
+          "Not saved to history"
+        )}{" "}
+        · window ends{" "}
         {group.horizon_end_time_s.toFixed(2)} s
       </p>
     </article>
