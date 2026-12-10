@@ -114,3 +114,36 @@ in `docs/schemas`. The summary keeps `no_event` and `insufficient_data` apart,
 lists insufficient-data reasons (warm-up, disappeared object, possible ID switch…)
 and shows scores as `score 0.71 (threshold 0.60)` — a softmax score, never a
 percentage or calibrated probability.
+
+## Live camera view (DIP-59)
+
+Start a camera on the upload screen (**Camera** source, DIP-55 settings); the app
+opens `#/cameras/<id>`. The screen has **Stop camera** and, after a stop or
+failure, **Start again with the same settings** (the stored `CameraStart` of the
+session). There is no separate source picker on the live screen.
+
+- `src/api/cameraStream.ts` opens `ws(s)://<host>/api/cameras/{id}/stream`
+  (Vite proxies it with `ws: true`; nginx already forwards WebSocket upgrades).
+  Frames are handled one at a time: decode the JPEG, draw it with the detections
+  and poses of the same message, then send
+  `{"type":"ack","sequence","frame_id","connection_id"}` with that frame's integers.
+  The viewer reconnects with backoff after an abnormal close; close 1000 (camera
+  ended) and 1008 (policy: unknown session, client limit, protocol) are not retried.
+  Only one viewer connection per camera exists in a tab.
+- Boxes are `box_xyxy` in original-frame pixels (`width`/`height`); the JPEG is a
+  proportional preview (`preview_width`/`preview_height`) letterboxed into the stage
+  with `containRect`. Keypoints below 0.5 confidence are not drawn.
+- `src/components/live/liveState.ts` decides what is shown. The frame and overlays
+  are cleared on `reconnecting`, a new `connection_id`, stop, failure, viewer socket
+  loss or no message for 2 s; a server `stale` flag or an expired local
+  `fresh_for_ms` budget dims the last image without overlays ("Not live"). Frames
+  of an older connection are never drawn.
+- The side panels show frame IDs, local frame age, server metrics and session
+  counters (frames, discards, server skips, viewer reconnects, connection changes,
+  max draw time) for long-session checks.
+
+Native backend on Windows (the Docker container cannot open a host webcam): run
+`uvicorn src.backend.app:app --host 127.0.0.1 --port 8000` in a Python 3.11 venv
+with `requirements.txt` and `requirements-ml.txt`, then use `npm run dev`. An RTSP
+source can be registered in `config/cameras.local.json` (see
+`docs/action-anticipation/dip-56.md`).

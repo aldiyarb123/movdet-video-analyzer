@@ -9,11 +9,13 @@ import { ApiError } from "../api/http";
 interface CameraSessionCardProps {
   cameraId: string;
   onClose: () => void;
+  /** DIP-59: open the live view of this session. */
+  onOpenLive: () => void;
 }
 
 const POLL_MS = 1000;
 
-export default function CameraSessionCard({ cameraId, onClose }: CameraSessionCardProps) {
+export default function CameraSessionCard({ cameraId, onClose, onOpenLive }: CameraSessionCardProps) {
   const [status, setStatus] = useState<CameraStatus | null>(null);
   const [error, setError] = useState("");
   const [stopping, setStopping] = useState(false);
@@ -68,9 +70,14 @@ export default function CameraSessionCard({ cameraId, onClose }: CameraSessionCa
             Close
           </button>
         ) : (
-          <button type="button" className="secondaryButton" onClick={() => void stop()} disabled={stopping || !status}>
-            {stopping ? "Stopping…" : "Stop camera"}
-          </button>
+          <div className="rowActions">
+            <button type="button" className="secondaryButton" onClick={onOpenLive} disabled={!status}>
+              Open live view
+            </button>
+            <button type="button" className="secondaryButton" onClick={() => void stop()} disabled={stopping || !status}>
+              {stopping ? "Stopping…" : "Stop camera"}
+            </button>
+          </div>
         )}
       </div>
 
@@ -110,7 +117,7 @@ export default function CameraSessionCard({ cameraId, onClose }: CameraSessionCa
             </li>
           </ul>
           <p className="hint">
-            The live frame and forecast view is part of DIP-59. Camera sessions are kept in backend memory only.
+            Open the live view to see frames and boxes. Camera sessions are kept in backend memory only.
           </p>
         </>
       )}

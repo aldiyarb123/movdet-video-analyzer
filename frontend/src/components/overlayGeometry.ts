@@ -94,3 +94,32 @@ export function buildFrameIndex(tracks: Track[]): Map<number, FrameBox[]> {
   }
   return index;
 }
+
+/**
+ * Map a live-camera box [x1, y1, x2, y2] in original-frame pixels (width x height)
+ * into the displayed content rect of the preview JPEG. The preview is a
+ * proportional downscale, so the content rect already has the source aspect.
+ */
+export function sourceXyxyToDisplay(
+  box: readonly [number, number, number, number],
+  sourceWidth: number,
+  sourceHeight: number,
+  content: Rect
+): Rect {
+  const [x1, y1, x2, y2] = box;
+  return sourceBoxToDisplay({ x: x1, y: y1, width: x2 - x1, height: y2 - y1 }, sourceWidth, sourceHeight, content);
+}
+
+/** Map a point in original-frame pixels into the displayed content rect. */
+export function sourcePointToDisplay(
+  x: number,
+  y: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  content: Rect
+): { x: number; y: number } {
+  return {
+    x: content.x + (x * content.width) / sourceWidth,
+    y: content.y + (y * content.height) / sourceHeight,
+  };
+}

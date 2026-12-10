@@ -5,6 +5,8 @@ import {
   containRect,
   frameAtTime,
   sourceBoxToDisplay,
+  sourcePointToDisplay,
+  sourceXyxyToDisplay,
   timeForFrame,
 } from "./overlayGeometry";
 
@@ -72,5 +74,25 @@ describe("buildFrameIndex", () => {
     expect(index.get(1)).toBeUndefined();
     expect(index.get(10)?.[0]).toMatchObject({ x: 1, y: 2, width: 3, height: 4 });
     expect(index.get(30)?.[0]).toMatchObject({ x: 5, y: 6, width: 7, height: 8 });
+  });
+});
+
+describe("live camera geometry", () => {
+  it("maps xyxy boxes from the original frame through a downscaled, letterboxed preview", () => {
+    // 1280x720 source, 960x540 preview JPEG, shown in a 800x600 stage (letterbox y = 75).
+    const content = containRect(800, 600, 960, 540);
+    const box = sourceXyxyToDisplay([640, 360, 1280, 720], 1280, 720, content);
+    expect(box.x).toBeCloseTo(400);
+    expect(box.y).toBeCloseTo(75 + 225);
+    expect(box.width).toBeCloseTo(400);
+    expect(box.height).toBeCloseTo(225);
+    const point = sourcePointToDisplay(1280, 0, 1280, 720, content);
+    expect(point).toEqual({ x: 800, y: 75 });
+  });
+
+  it("does not depend on the preview size, only on its aspect", () => {
+    const fromSmall = sourceXyxyToDisplay([100, 100, 200, 200], 1280, 720, containRect(800, 600, 640, 360));
+    const fromLarge = sourceXyxyToDisplay([100, 100, 200, 200], 1280, 720, containRect(800, 600, 1280, 720));
+    expect(fromSmall).toEqual(fromLarge);
   });
 });
