@@ -7,7 +7,7 @@
 // A softmax score is not a verified probability or proof that an incident occurred.
 
 import Ajv2020 from "ajv/dist/2020";
-import { ApiError, isRecord, readJson, request } from "../http";
+import { API_BASE_URL, ApiError, isRecord, patchJson, readJson, request } from "../http";
 import type { TargetClass } from "../jobs";
 import alertSchema from "./alert.schema.json";
 import { isValidRuntimeRecord, type ForecastAction, type ForecastRecord } from "./forecasts";
@@ -179,4 +179,191 @@ export async function listAlerts(filters: AlertFilters = {}, limit = 50, cursor:
 /** 404 when the alert does not exist. */
 export async function getAlert(alertId: string): Promise<AlertResource> {
   return asAlert(await readJson(await request(`/alerts/${encodeURIComponent(alertId)}`)));
+}
+
+// ---- DIP-62: review, clips and exports -------------------------------------
+
+export interface ConfirmationUpdate {
+  status: ReviewStatus;
+  /** The confirmation.revision the reviewer saw; a stale value returns 409. */
+  expected_revision: number;
+  /** User-entered label, 1–80 characters; not an authenticated identity. */
+  reviewer: string;
+  note: string;
+}
+
+export const REVIEW_CONFLICT = "confirmation_revision_conflict";
+export const STORAGE_UNAVAILABLE = "alert_storage_unavailable";
+
+/** 409 with ApiError.code = confirmation_revision_conflict when the revision changed. */
+export async function updateConfirmation(alertId: string, update: ConfirmationUpdate): Promise<AlertResource> {
+  const response = await patchJson(`/alerts/${encodeURIComponent(alertId)}/confirmation`, update);
+  return asAlert(await readJson(response));
+}
+
+/** URL for <video src>; the backend serves MP4 with Range support. */
+export function alertClipUrl(alertId: string): string {
+  return `${API_BASE_URL}/alerts/${encodeURIComponent(alertId)}/clip`;
+}
+
+export type ClipProbe =
+  | { kind: "pending"; state: "pending" | "encoding"; retryAfterS: number }
+  | { kind: "playable"; completeness: "ready" | "partial" }
+  | { kind: "unavailable"; state: "disabled" | "failed" | "interrupted" | "missing"; code: string | null };
+
+const UNAVAILABLE = ["disabled", "failed", "interrupted", "missing"] as const;
+
+/**
+ * Ask the clip endpoint for its state without downloading the video:
+ * 202 pending/encoding (retry after 1 s), 200/206 ready/partial
+ * (X-Clip-Completeness), 409 disabled/failed/interrupted, 404 missing.
+ * A 404 without a clip code means the alert itself does not exist (thrown).
+ */
+export async function probeClip(alertId: string, signal?: AbortSignal): Promise<ClipProbe> {
+  let response: Response;
+  try {
+    response = await request(`/alerts/${encodeURIComponent(alertId)}/clip`, { headers: { Range: "bytes=0-0" }, signal });
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 409 || error.status === 404) && error.code?.startsWith("clip_")) {
+      const state = error.code.slice("clip_".length);
+      const known = UNAVAILABLE.find((value) => value === state) ?? (error.status === 404 ? "missing" : "failed");
+      return { kind: "unavailable", state: known, code: error.code };
+    }
+    throw error;
+  }
+  if (response.status === 202) {
+    const data = await readJson(response);
+    const detail = isRecord(data) && isRecord(data.detail) ? data.detail : {};
+    const retry = Number(response.headers.get("Retry-After"));
+    return {
+      kind: "pending",
+      state: detail.state === "encoding" ? "encoding" : "pending",
+      retryAfterS: Number.isFinite(retry) && retry > 0 ? retry : 1,
+    };
+  }
+  void response.body?.cancel();
+  return { kind: "playable", completeness: response.headers.get("X-Clip-Completeness") === "partial" ? "partial" : "ready" };
+}
+
+export type ExportFormat = "json" | "csv";
+
+export interface ExportPage {
+  /** Raw page body (JSON envelope or CSV with its header row). */
+  text: string;
+  /** Alerts on this page. */
+  count: number;
+  nextCursor: string | null;
+}
+
+/** Count CSV records outside quoted fields (notes may contain line breaks). */
+export function countCsvRecords(text: string): number {
+  let records = 0;
+  let quoted = false;
+  let fieldChars = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') quoted = !quoted;
+    if (!quoted && c === "\n") {
+      records++;
+      fieldChars = false;
+    } else if (c !== "\r") {
+      fieldChars = true;
+    }
+  }
+  if (fieldChars) records++;
+  return Math.max(0, records - 1); // minus the header row
+}
+
+/** One bounded export page (limit 100) for the given filters and cursor. */
+export async function exportAlertsPage(
+  format: ExportFormat,
+  filters: AlertFilters,
+  cursor: string | null,
+  signal?: AbortSignal
+): Promise<ExportPage> {
+  const response = await request(`/alerts/export.${format}${alertQuery(filters, 100, cursor)}`, { signal });
+  const text = await response.text();
+  if (format === "csv") {
+    const next = response.headers.get("X-Next-Cursor");
+    return { text, count: countCsvRecords(text), nextCursor: next ? next : null };
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new ApiError("invalid_response", "Export returned invalid JSON.");
+  }
+  const page = asAlertPage(data);
+  return { text, count: page.alerts.length, nextCursor: page.next_cursor };
+}
+
+/** Merge JSON export pages into one alerts-v1 envelope. */
+export function mergeJsonPages(pages: readonly string[]): string {
+  const alerts = pages.flatMap((text) => asAlertPage(JSON.parse(text)).alerts);
+  return `${JSON.stringify({ schema_version: "alerts-v1", alerts, next_cursor: null }, null, 2)}\n`;
+}
+
+/** Merge CSV export pages, keeping the header row of the first page only. */
+export function mergeCsvPages(pages: readonly string[]): string {
+  return pages
+    .map((text, index) => {
+      if (index === 0) return text;
+      const end = text.indexOf("\n");
+      return end === -1 ? "" : text.slice(end + 1);
+    })
+    .join("");
+}
+
+export const MAX_EXPORT_PAGES = 100;
+
+export interface ExportProgress {
+  pages: number;
+  alerts: number;
+}
+
+export interface ExportResult {
+  content: string;
+  pages: number;
+  alerts: number;
+  /** True when MAX_EXPORT_PAGES was reached and more pages remain. */
+  truncated: boolean;
+}
+
+/** Follow export cursors with unchanged filters; abort with the signal to cancel. */
+export async function exportAllAlerts(
+  format: ExportFormat,
+  filters: AlertFilters,
+  onProgress: (progress: ExportProgress) => void,
+  signal?: AbortSignal,
+  maxPages: number = MAX_EXPORT_PAGES
+): Promise<ExportResult> {
+  const pages: string[] = [];
+  let alerts = 0;
+  let cursor: string | null = null;
+  do {
+    if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
+    const page = await exportAlertsPage(format, filters, cursor, signal);
+    pages.push(page.text);
+    alerts += page.count;
+    cursor = page.nextCursor;
+    onProgress({ pages: pages.length, alerts });
+  } while (cursor && pages.length < maxPages);
+  return {
+    content: format === "csv" ? mergeCsvPages(pages) : mergeJsonPages(pages),
+    pages: pages.length,
+    alerts,
+    truncated: cursor !== null,
+  };
+}
+
+/** Readable text for history/review/clip errors. */
+export function describeAlertError(error: unknown): string {
+  if (error instanceof DOMException && error.name === "AbortError") return "Cancelled.";
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : "Request failed.";
+  if (error.kind === "network") return "The backend is unavailable. Check that the API is running.";
+  if (error.code === STORAGE_UNAVAILABLE) return "Alert history storage is unavailable on the server (alert_storage_unavailable).";
+  if (error.code === REVIEW_CONFLICT) return "The review was changed elsewhere (confirmation_revision_conflict).";
+  if (error.status === 404) return "Alert not found.";
+  if (error.status === 422) return `Invalid filter or cursor: ${error.message}`;
+  return error.message;
 }
