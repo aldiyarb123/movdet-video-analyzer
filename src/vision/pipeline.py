@@ -36,7 +36,7 @@ def _scaled(progress: Callable[[float], None] | None, lo: float, hi: float):
 
 def detect_and_track(video: Path, settings: dict, progress=None, should_stop=None,
                      on_observation=None, on_features=None, on_forecasts=None, model_root=None,
-                     source_id=None) -> dict[str, Any]:
+                     source_id=None, on_processed_frame=None) -> dict[str, Any]:
     backend = settings.get("backend", "yolo")
     if backend == "mog2":
         if on_observation is not None or on_features is not None or settings.get("anticipation", {}).get("enabled"):
@@ -60,6 +60,7 @@ def detect_and_track(video: Path, settings: dict, progress=None, should_stop=Non
             on_features=on_features, feature_settings=settings.get("features"),
             anticipation_settings=settings.get("anticipation"), on_forecasts=on_forecasts, model_root=model_root,
             source_id=source_id,
+            **({"on_processed_frame": on_processed_frame} if on_processed_frame is not None else {}),
         )
     raise ValueError(f"Unknown backend: {backend}")
 
@@ -76,6 +77,7 @@ def run_pipeline(
     on_features: Callable[[FeatureFrame], None] | None = None,
     on_forecasts: Callable[[dict], None] | None = None,
     model_root=None,
+    alerts_root=None,
 ) -> dict[str, Any]:
     video, out_dir = Path(video), Path(out_dir)
     settings = settings or {}
@@ -88,6 +90,14 @@ def run_pipeline(
     feature_settings = settings.get("features", {})
     anticipation_settings = settings.get("anticipation", {})
     with ExitStack() as stack:
+        from src.vision.alert_evidence import AlertSession
+
+        evidence = AlertSession.from_settings(alerts_root, settings, "file", job_id, job_id)
+        frame_callback = None
+        if evidence is not None:
+            stack.enter_context(evidence)
+            def frame_callback(image, observation, forecasts):
+                evidence.feed(observation.frame_id, observation.timestamp_s, forecasts, image=image)
         feature_callback = on_features
         if feature_settings.get("enabled", False):
             from src.vision.pose_features import FeatureJSONLWriter
@@ -113,7 +123,8 @@ def run_pipeline(
 
         result = detect_and_track(video, settings, _scaled(progress, 0.0, DETECT_SHARE), should_stop,
                                   on_observation=on_observation, on_features=feature_callback,
-                                  on_forecasts=forecast_callback, model_root=model_root, source_id=job_id)
+                                  on_forecasts=forecast_callback, model_root=model_root, source_id=job_id,
+                                  **({"on_processed_frame": frame_callback} if frame_callback is not None else {}))
     check_cancelled(should_stop)
     tracks = classify_tracks(result["tracks"], motion.get("min_displacement_px", 25.0), motion.get("window_frames", 15))
     tracks = extract(
@@ -130,6 +141,8 @@ def run_pipeline(
         result["features"] = {"schema_version": SCHEMA_VERSION, "path": "features.jsonl"}
     if anticipation_settings.get("enabled"):
         result["anticipation"] = {**result.get("anticipation", {}), "path": "forecasts.jsonl", "format_version": "forecast-v1"}
+    if settings.get("alerts", {}).get("enabled"):
+        result["alerts"] = {"schema_version": "alerts-v1", "run_id": job_id}
 
     job_id = job_id or out_dir.parent.name or "job"
     fps = result.get("fps") or 1.0
@@ -154,15 +167,20 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--anticipation-device", choices=["cpu", "mps", "cuda:0"], default="cpu")
     ap.add_argument("--horizons", nargs="+", type=float, default=[1.0])
     ap.add_argument("--models-root", help="private artifact root (CLI/server only)")
+    ap.add_argument("--save-alerts", action="store_true", help="opt in to persistent alerts and evidence recording")
+    ap.add_argument("--alerts-root", default="data/alerts", help="private alert DB/clip directory")
     args = ap.parse_args(argv)
+    if args.save_alerts and not args.anticipation_model:
+        ap.error("--save-alerts requires --anticipation-model")
     settings = {"backend": args.backend, "classes": args.classes, "tracker": args.tracker,
                 "motion": {"min_displacement_px": args.min_displacement, "window_frames": args.window_frames}}
     if args.anticipation_model:
         settings["features"] = {"enabled": True}
         settings["anticipation"] = {"enabled": True, "model_id": args.anticipation_model,
                                     "device": args.anticipation_device, "horizons_s": args.horizons}
+    settings["alerts"] = {"enabled": args.save_alerts}
     result = run_pipeline(args.video, args.out, settings, job_id=Path(args.out).name,
-                          model_root=args.models_root)
+                          model_root=args.models_root, alerts_root=args.alerts_root)
     (Path(args.out) / "tracks.json").write_text(json.dumps(result, indent=2))
     moving = [t for t in result["tracks"] if t["moving"]]
     print(f"{result['frames']} frames, {len(result['tracks'])} tracks, {len(moving)} moving, "

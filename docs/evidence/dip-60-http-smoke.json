@@ -1,0 +1,20 @@
+{
+  "job_id": "43a819d61684",
+  "source": "existing public H.264 bus-pan diagnostic",
+  "status": "done",
+  "summary": {
+    "frames": 120,
+    "fps": 12.0,
+    "tracks_total": 8,
+    "tracks_moving": 7
+  },
+  "alerts_enabled": false,
+  "history_count": 0,
+  "exports": "JSON and CSV returned HTTP 200",
+  "missing_model_status": 503,
+  "missing_model_error": {
+    "code": "model_not_found",
+    "message": "GRU model is not installed. Supply the DIP-57 artifact."
+  },
+  "quality_claim": false
+}

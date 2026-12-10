@@ -23,6 +23,8 @@ from src.vision.live_capture import CameraPipeline, CaptureLoop, put_latest
 from .camera_models import CameraMetrics, CameraSource, CameraStart, CameraStatus
 from src.vision.anticipation import preflight
 from src.vision.anticipation_artifact import ArtifactError
+from src.vision.alert_evidence import AlertSession
+from .alerts import AlertStore, AlertStorageError
 
 TERMINAL_CAMERA = {"stopped", "failed"}
 
@@ -58,6 +60,7 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
     reader = threading.Thread(target=capture.run, name="camera-capture", daemon=True)
     reader.start()
     pipeline = None
+    evidence = None
     connection = None
     processed = inferred = dropped_stale = dropped_output = 0
     latencies = deque(maxlen=120)
@@ -75,7 +78,12 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
                 dropped_stale += 1
                 continue
             if connection != frame.connection_id:
-                pipeline = pipeline_factory(f"{camera_id}/connection-{frame.connection_id}", options)
+                if evidence is not None:
+                    evidence.close("source_reconnected")
+                source_id = f"{camera_id}/connection-{frame.connection_id}"
+                pipeline = pipeline_factory(source_id, options)
+                evidence = AlertSession.from_settings(options.get("_alerts_root"), options["settings"],
+                                                       "camera", camera_id, source_id)
                 connection = frame.connection_id
             metadata = pipeline.process(frame)
             inferred += 1
@@ -112,13 +120,35 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
                       "latency_origin": "opencv_read_return", "metrics": metrics,
                       "_capture_monotonic": frame.captured_monotonic, "_epoch": frame.capture_epoch,
                       "_jpeg": encoded.tobytes()}
+            if evidence is not None:
+                packet["alert_ids"] = evidence.feed(frame.frame_id, frame.timestamp_s,
+                                                     metadata.get("forecasts", []), jpeg=packet["_jpeg"],
+                                                     shape=image.shape[:2],
+                                                     observed_monotonic=frame.captured_monotonic)
+                # Include persistence overhead; a slow store must not publish a stale live frame.
+                published = time.monotonic()
+                if (not capture.valid_connection(frame.connection_id, frame.capture_epoch)
+                        or published - frame.captured_monotonic > options["max_frame_age_s"]):
+                    dropped_stale += 1
+                    continue
+                latency = (published - frame.captured_monotonic) * 1000
+                latencies[-1] = latency
+                metrics.update(pipeline_latency_ms=latency, pipeline_p95_ms=percentile95(latencies),
+                               processing_fps=processed / max(published - capture.started, 1e-9))
+                packet["published_at"] = datetime.now(timezone.utc).isoformat()
             dropped_output += put_latest(packets, packet)
     except Exception as exc:
-        notify("failed", ("anticipation_" + exc.code) if isinstance(exc, ArtifactError)
+        notify("failed", "alert_storage_unavailable" if isinstance(exc, AlertStorageError)
+               else ("anticipation_" + exc.code) if isinstance(exc, ArtifactError)
                else "model_or_processing_failed:" + type(exc).__name__)
     finally:
         stop.set()
         reader.join(timeout=min(options["read_timeout_s"] + 0.2, 2.0))
+        if evidence is not None:
+            try:
+                evidence.close("camera_stopped")
+            except AlertStorageError:
+                notify("failed", "alert_storage_unavailable")
         # A wedged native read is confined to this process. The parent provides
         # bounded termination; no cross-thread release() races the native decoder.
         for channel in (packets, events):
@@ -128,7 +158,7 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
 
 class CameraSession:
     def __init__(self, source: CameraSource, request: CameraStart, *, worker_target=camera_worker,
-                 context=None, stop_timeout=4.0, model_root=None):
+                 context=None, stop_timeout=4.0, model_root=None, alerts_root=None):
         self.id = uuid.uuid4().hex[:12]
         self.source, self.request = source, request
         self.stop_timeout = stop_timeout
@@ -139,6 +169,9 @@ class CameraSession:
         worker_options = request.model_dump()
         if model_root is not None:
             worker_options["_anticipation_model_root"] = str(model_root)
+        self.alerts_root = alerts_root
+        if alerts_root is not None:
+            worker_options["_alerts_root"] = str(alerts_root)
         self._process = self._context.Process(target=worker_target,
                                               args=(self.id, source, worker_options, self._stop,
                                                     self._packets, self._events), daemon=True)
@@ -205,6 +238,7 @@ class CameraSession:
                             self._state, self._error = "streaming", None
                 if not self._process.is_alive():
                     self._drain_events()
+                    self._interrupt_alerts()
                     with self._lock:
                         self._latest = None
                         if self._stopping:
@@ -272,6 +306,14 @@ class CameraSession:
             channel.cancel_join_thread()
             channel.close()
 
+    def _interrupt_alerts(self):
+        if self.alerts_root is not None and self.request.settings.alerts.enabled:
+            try:
+                AlertStore(self.alerts_root).interrupt_pending(source_kind="camera", run_id=self.id)
+            except AlertStorageError:
+                with self._lock:
+                    self._error = "alert_storage_unavailable"
+
     def stop(self):
         with self._lock:
             if self._closed:
@@ -291,6 +333,7 @@ class CameraSession:
                 self._process.join(timeout=1)
         if self._monitor.is_alive():
             self._monitor.join(timeout=1)
+        self._interrupt_alerts()
         with self._lock:
             self._state, self._error = "stopped", None
             self._close_queues()
@@ -299,10 +342,11 @@ class CameraSession:
 
 class CameraManager:
     def __init__(self, sources: dict[str, CameraSource], *, worker_target=camera_worker,
-                 stop_timeout=4.0, max_history=16, model_root=None):
+                 stop_timeout=4.0, max_history=16, model_root=None, alerts_root=None):
         self.sources = dict(sources)
         self.worker_target, self.stop_timeout, self.max_history = worker_target, stop_timeout, max_history
         self.model_root = model_root
+        self.alerts_root = alerts_root
         self._sessions: dict[str, CameraSession] = {}
         self._lock = threading.RLock()
 
@@ -317,7 +361,8 @@ class CameraManager:
                 key = next(iter(self._sessions))
                 self._sessions.pop(key).stop()
             session = CameraSession(self.sources[request.source_id], request, worker_target=self.worker_target,
-                                     stop_timeout=self.stop_timeout, model_root=self.model_root)
+                                     stop_timeout=self.stop_timeout, model_root=self.model_root,
+                                     alerts_root=self.alerts_root)
             self._sessions[session.id] = session
             session.start()
             return session.snapshot()
