@@ -78,6 +78,9 @@
           "404": {
             "description": "Unknown configured source"
           },
+          "503": {
+            "description": "GRU artifact or selected inference device unavailable"
+          },
           "409": {
             "description": "A camera is already active"
           },
@@ -199,6 +202,30 @@
         }
       }
     },
+    "/api/anticipation/models": {
+      "get": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Anticipation Models",
+        "description": "Installed artifact metadata, without private paths or eager weight loading.",
+        "operationId": "anticipation_models_api_anticipation_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Anticipation Models Api Anticipation Models Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs": {
       "get": {
         "tags": [
@@ -253,6 +280,9 @@
           },
           "415": {
             "description": "Unsupported file type"
+          },
+          "503": {
+            "description": "GRU artifact or selected inference device unavailable"
           },
           "422": {
             "description": "Invalid settings or unreadable video"
@@ -544,6 +574,48 @@
         }
       }
     },
+    "/api/jobs/{job_id}/forecasts": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Job Forecasts",
+        "description": "DIP-58: schema, causal forecast frames and a complete end record.",
+        "operationId": "job_forecasts_api_jobs__job_id__forecasts_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Job or forecast output not found"
+          },
+          "409": {
+            "description": "Job has not completed successfully"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/report.json": {
       "get": {
         "tags": [
@@ -769,12 +841,55 @@
           },
           "features": {
             "$ref": "#/components/schemas/FeatureSettings"
+          },
+          "anticipation": {
+            "$ref": "#/components/schemas/AnticipationSettings"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "AnalysisSettings",
         "description": "FR-02: analysis settings. Omitted fields get defaults; out-of-range values are rejected."
+      },
+      "AnticipationSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "model_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "title": "Model Id",
+            "default": "action-gru-v1"
+          },
+          "device": {
+            "type": "string",
+            "enum": [
+              "cpu",
+              "mps",
+              "cuda:0"
+            ],
+            "title": "Device",
+            "default": "cpu"
+          },
+          "horizons_s": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Horizons S"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AnticipationSettings",
+        "description": "DIP-58: only installed model IDs; no client-supplied paths or test weights."
       },
       "Body_create_job_api_jobs_post": {
         "properties": {

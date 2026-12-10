@@ -31,6 +31,7 @@ uploads/
 !tests/fixtures/*.mp4
 
 # Model weights
+/models/
 *.pt
 *.onnx
 *.engine

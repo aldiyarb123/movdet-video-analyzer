@@ -13,6 +13,7 @@ import numpy as np
 
 from src.vision.frame_processing import YoloFrameProcessor
 from src.vision.pose_features import PoseFeatureProcessor
+from src.vision.anticipation import ForecastSession
 
 
 def put_latest(target, item) -> int:
@@ -154,6 +155,7 @@ class CameraPipeline:
         settings = options["settings"]
         if settings["backend"] != "yolo":
             raise ValueError("Live object observations require backend=yolo")
+        self.anticipator = ForecastSession.from_settings(settings, options.get("_anticipation_model_root"))
         self.detector = YoloFrameProcessor(source_id, tracker=settings["tracker"],
                                            confidence=settings["confidence"], classes=settings["classes"],
                                            device=options["device"])
@@ -161,6 +163,7 @@ class CameraPipeline:
                          if settings.get("features", {}).get("enabled") else None)
 
     def process(self, frame: CapturedFrame):
+        processing_started = time.perf_counter()
         observation = self.detector.process(frame.image, frame_id=frame.frame_id,
                                              timestamp_s=frame.timestamp_s,
                                              timestamp_source="capture_monotonic")
@@ -173,4 +176,12 @@ class CameraPipeline:
                                 if features is not None else [])
         data["feature_sampled"] = features is not None
         data["data_quality"] = list(features.data_quality) if features is not None else []
+        data["forecasts"] = []
+        data["anticipation"] = {"state": "disabled" if self.anticipator is None else "not_sampled"}
+        if self.anticipator is not None and features is not None:
+            result = self.anticipator.process(features, self.features.extractor,
+                                               processing_started=processing_started,
+                                               observed_monotonic=frame.captured_monotonic)
+            data["forecasts"] = result["forecasts"]
+            data["anticipation"] = {k: v for k, v in result.items() if k != "forecasts"}
         return data

@@ -104,6 +104,9 @@ def track_video(
     source_id: str | None = None,
     on_features: Callable[[FeatureFrame], None] | None = None,
     feature_settings: dict | None = None,
+    anticipation_settings: dict | None = None,
+    on_forecasts: Callable[[dict], None] | None = None,
+    model_root=None,
 ) -> dict[str, Any]:
     """Adapt sequential observations to the existing whole-video report.
 
@@ -116,6 +119,12 @@ def track_video(
     if min_detections < 1:
         raise ValueError("min_detections must be >= 1")
     check_cancelled(should_stop)
+    from src.vision.anticipation import ForecastSession
+
+    anticipator = ForecastSession.from_settings(
+        {"features": feature_settings or {}, "anticipation": anticipation_settings or {},
+         "model": model, "confidence": confidence, "tracker": tracker}, model_root)
+    forecast_frames = 0
     acc = TrackAccumulator()
     frame_count = width = height = 0
     started = time.perf_counter()
@@ -126,7 +135,7 @@ def track_video(
             raise ValueError(f"No frames could be decoded from: {video_path}")
         check_cancelled(should_stop)
         feature_processor = None
-        if on_features is not None:
+        if on_features is not None or anticipator is not None:
             from src.vision.pose_features import PoseFeatureProcessor, feature_options
 
             config, _, _ = feature_options(feature_settings)
@@ -138,6 +147,7 @@ def track_video(
                                        model, tracker, confidence, classes, device)
         while frame is not None:
             check_cancelled(should_stop)
+            processing_started = time.perf_counter()
             observation = processor.process(frame.image, frame_id=frame.frame_id,
                                             timestamp_s=frame.timestamp_s,
                                             timestamp_source=frame.timestamp_source)
@@ -150,7 +160,15 @@ def track_video(
                 features = feature_processor.process(frame.image, observation)
                 check_cancelled(should_stop)
                 if features is not None:
-                    on_features(features)
+                    if on_features is not None:
+                        on_features(features)
+                    if anticipator is not None:
+                        forecast = anticipator.process(features, feature_processor.extractor,
+                                                       processing_started=processing_started)
+                        check_cancelled(should_stop)
+                        if on_forecasts is not None:
+                            on_forecasts(forecast)
+                        forecast_frames += 1
             frame_count += 1
             width, height = observation.width, observation.height
             if progress is not None and frames.total and frame_count % 10 == 0:
@@ -162,7 +180,7 @@ def track_video(
     check_cancelled(should_stop)
     if progress is not None:
         progress(1.0)
-    return {
+    result = {
         "video": str(video_path),
         "method": f"yolo+{tracker}",
         "fps": fps,
@@ -174,6 +192,10 @@ def track_video(
                    "classes": list(classes) if classes else None, "min_detections": min_detections},
         "tracks": acc.tracks(min_detections),
     }
+    if anticipator is not None:
+        result["anticipation"] = {"model_version": anticipator.loaded.manifest.model_version,
+                                  "forecast_frames": forecast_frames, "device": anticipator.loaded.device}
+    return result
 
 
 def summarize(result: dict[str, Any]) -> dict[str, Any]:

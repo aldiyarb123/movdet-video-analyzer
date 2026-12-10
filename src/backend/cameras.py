@@ -21,6 +21,8 @@ import cv2
 from src.vision.live_capture import CameraPipeline, CaptureLoop, put_latest
 
 from .camera_models import CameraMetrics, CameraSource, CameraStart, CameraStatus
+from src.vision.anticipation import preflight
+from src.vision.anticipation_artifact import ArtifactError
 
 TERMINAL_CAMERA = {"stopped", "failed"}
 
@@ -112,7 +114,8 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
                       "_jpeg": encoded.tobytes()}
             dropped_output += put_latest(packets, packet)
     except Exception as exc:
-        notify("failed", "model_or_processing_failed:" + type(exc).__name__)
+        notify("failed", ("anticipation_" + exc.code) if isinstance(exc, ArtifactError)
+               else "model_or_processing_failed:" + type(exc).__name__)
     finally:
         stop.set()
         reader.join(timeout=min(options["read_timeout_s"] + 0.2, 2.0))
@@ -125,7 +128,7 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
 
 class CameraSession:
     def __init__(self, source: CameraSource, request: CameraStart, *, worker_target=camera_worker,
-                 context=None, stop_timeout=4.0):
+                 context=None, stop_timeout=4.0, model_root=None):
         self.id = uuid.uuid4().hex[:12]
         self.source, self.request = source, request
         self.stop_timeout = stop_timeout
@@ -133,8 +136,11 @@ class CameraSession:
         self._stop = self._context.Event()
         self._packets = self._context.Queue(maxsize=1)
         self._events = self._context.Queue(maxsize=16)
+        worker_options = request.model_dump()
+        if model_root is not None:
+            worker_options["_anticipation_model_root"] = str(model_root)
         self._process = self._context.Process(target=worker_target,
-                                              args=(self.id, source, request.model_dump(), self._stop,
+                                              args=(self.id, source, worker_options, self._stop,
                                                     self._packets, self._events), daemon=True)
         self._lock = threading.RLock()
         self._state, self._error = "starting", None
@@ -293,9 +299,10 @@ class CameraSession:
 
 class CameraManager:
     def __init__(self, sources: dict[str, CameraSource], *, worker_target=camera_worker,
-                 stop_timeout=4.0, max_history=16):
+                 stop_timeout=4.0, max_history=16, model_root=None):
         self.sources = dict(sources)
         self.worker_target, self.stop_timeout, self.max_history = worker_target, stop_timeout, max_history
+        self.model_root = model_root
         self._sessions: dict[str, CameraSession] = {}
         self._lock = threading.RLock()
 
@@ -305,11 +312,12 @@ class CameraManager:
                 raise KeyError(request.source_id)
             if any(s.active for s in self._sessions.values()):
                 raise RuntimeError("Stop the active camera before starting another source")
+            preflight(self.model_root, request.settings.model_dump())
             while len(self._sessions) >= self.max_history:
                 key = next(iter(self._sessions))
                 self._sessions.pop(key).stop()
             session = CameraSession(self.sources[request.source_id], request, worker_target=self.worker_target,
-                                     stop_timeout=self.stop_timeout)
+                                     stop_timeout=self.stop_timeout, model_root=self.model_root)
             self._sessions[session.id] = session
             session.start()
             return session.snapshot()

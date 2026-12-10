@@ -187,4 +187,6 @@ The next step adds [DIP-52: pose, interaction features and cache/API export](doc
 [DIP-56: webcam/RTSP worker](docs/action-anticipation/dip-56.md) adds an isolated live
 source, bounded latest-frame buffers, reconnects and matched JPEG/overlay WebSocket
 messages. Run the documented probe to measure delivery without saving footage.
-Action model training and forecast inference follow in their respective YouTrack tasks.
+[DIP-58: GRU integration and training artifact handoff](docs/action-anticipation/dip-58.md)
+adds opt-in file/camera forecasts with strict model validation and explicit quality
+states. A trained DIP-57 artifact is required; no trained GRU is bundled.

@@ -1,0 +1,263 @@
+{
+  "$defs": {
+    "Architecture": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "gru-window-v1",
+          "default": "gru-window-v1",
+          "title": "Name",
+          "type": "string"
+        },
+        "hidden_size": {
+          "default": 128,
+          "maximum": 512,
+          "minimum": 1,
+          "title": "Hidden Size",
+          "type": "integer"
+        },
+        "num_layers": {
+          "default": 2,
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Num Layers",
+          "type": "integer"
+        },
+        "dropout": {
+          "default": 0.0,
+          "maximum": 0.5,
+          "minimum": 0,
+          "title": "Dropout",
+          "type": "number"
+        },
+        "input_layout": {
+          "const": "normalized_values_then_masks",
+          "default": "normalized_values_then_masks",
+          "title": "Input Layout",
+          "type": "string"
+        }
+      },
+      "title": "Architecture",
+      "type": "object"
+    },
+    "Normalization": {
+      "additionalProperties": false,
+      "properties": {
+        "fit_split": {
+          "const": "train",
+          "title": "Fit Split",
+          "type": "string"
+        },
+        "mean": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 149,
+          "minItems": 149,
+          "title": "Mean",
+          "type": "array"
+        },
+        "std": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 149,
+          "minItems": 149,
+          "title": "Std",
+          "type": "array"
+        }
+      },
+      "required": [
+        "fit_split",
+        "mean",
+        "std"
+      ],
+      "title": "Normalization",
+      "type": "object"
+    },
+    "TrainingProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "data_version": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Data Version",
+          "type": "string"
+        },
+        "split_version": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Split Version",
+          "type": "string"
+        },
+        "run_id": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Run Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "data_version",
+        "split_version",
+        "run_id"
+      ],
+      "title": "TrainingProvenance",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "const": "motionscope-gru-v1",
+      "title": "Format Version",
+      "type": "string"
+    },
+    "purpose": {
+      "enum": [
+        "trained",
+        "test_fixture"
+      ],
+      "title": "Purpose",
+      "type": "string"
+    },
+    "model_version": {
+      "maxLength": 96,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_.-]+$",
+      "title": "Model Version",
+      "type": "string"
+    },
+    "schema_version": {
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "feature_names": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Feature Names",
+      "type": "array"
+    },
+    "feature_config": {
+      "additionalProperties": true,
+      "title": "Feature Config",
+      "type": "object"
+    },
+    "pose_model": {
+      "const": "yolo11n-pose.pt",
+      "title": "Pose Model",
+      "type": "string"
+    },
+    "pose_confidence": {
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "title": "Pose Confidence",
+      "type": "number"
+    },
+    "detector_model": {
+      "const": "yolo11n.pt",
+      "title": "Detector Model",
+      "type": "string"
+    },
+    "tracker": {
+      "enum": [
+        "bytetrack",
+        "botsort"
+      ],
+      "title": "Tracker",
+      "type": "string"
+    },
+    "detection_confidence": {
+      "maximum": 0.95,
+      "minimum": 0.05,
+      "title": "Detection Confidence",
+      "type": "number"
+    },
+    "labels": {
+      "items": {
+        "enum": [
+          "none",
+          "pickup",
+          "handover"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Labels",
+      "type": "array"
+    },
+    "horizons_s": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Horizons S",
+      "type": "array"
+    },
+    "architecture": {
+      "$ref": "#/$defs/Architecture"
+    },
+    "normalization": {
+      "$ref": "#/$defs/Normalization"
+    },
+    "temperature": {
+      "items": {
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Temperature",
+      "type": "array"
+    },
+    "thresholds": {
+      "additionalProperties": {
+        "items": {
+          "type": "number"
+        },
+        "type": "array"
+      },
+      "title": "Thresholds",
+      "type": "object"
+    },
+    "weights_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Weights Sha256",
+      "type": "string"
+    },
+    "training": {
+      "$ref": "#/$defs/TrainingProvenance"
+    },
+    "handover_target": {
+      "const": "receiver_first_contact_during_confirmed_transfer",
+      "title": "Handover Target",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format_version",
+    "purpose",
+    "model_version",
+    "schema_version",
+    "feature_names",
+    "feature_config",
+    "pose_model",
+    "pose_confidence",
+    "detector_model",
+    "tracker",
+    "detection_confidence",
+    "labels",
+    "horizons_s",
+    "architecture",
+    "normalization",
+    "temperature",
+    "thresholds",
+    "weights_sha256",
+    "training",
+    "handover_target"
+  ],
+  "title": "ArtifactManifest",
+  "type": "object"
+}

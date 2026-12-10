@@ -26,6 +26,8 @@ python -m src.backend.export_openapi docs/api/openapi.json   # regenerate after 
 | `GET /api/cameras` · `GET /api/cameras/{id}` | Recent sessions and live status/metrics | DIP-56 |
 | `POST /api/cameras/{id}/stop` | Idempotent stop and cleanup | DIP-56 |
 | `WS /api/cameras/{id}/stream` | Atomic JPEG + observations, status heartbeats and frame acknowledgements | DIP-56 |
+| `GET /api/anticipation/models` | Installed GRU IDs and manifest/checksum availability; no weights loaded eagerly | DIP-58 |
+| `GET /api/jobs/{id}/forecasts` | Complete causal forecast NDJSON for an anticipation-enabled finished job | DIP-58 |
 
 Errors return `{"detail": "<readable message>"}`: 400 empty file, 413 too large, 415 wrong type, 422 invalid settings or unreadable video, 404 unknown job, 409 results not ready.
 
@@ -45,3 +47,11 @@ the finite file-job queue. Install the ML dependencies for live processing. The
 source registry, frame/ACK contract, freshness rules, viewer scaling and latency
 probe are described in [DIP-56](../action-anticipation/dip-56.md). WebSockets are
 documented there because OpenAPI describes HTTP routes only.
+
+Anticipation is opt-in and requires features plus an installed, compatible trained
+GRU artifact. Missing/unavailable artifacts/devices return 503 with a structured
+`detail.code`/`detail.message`; shape/runtime failures after starting become an
+explicit worker/job failure. A missing model never becomes a no-event prediction.
+File forecasts use `/forecasts`; camera frames include same-frame `forecasts` and
+`anticipation` metadata. See [DIP-58](../action-anticipation/dip-58.md) for settings,
+artifact/export instructions, states, timestamps, score semantics and timings.

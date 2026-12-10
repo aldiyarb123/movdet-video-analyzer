@@ -31,6 +31,12 @@ The [DIP-56 camera worker](dip-56.md) supplies live webcam/RTSP frames and the s
 observations/features over an ACK-paced WebSocket. For DIP-59, Asylkhan should read
 its frame/overlay contract and render/acknowledge one complete message at a time.
 
+[DIP-58](dip-58.md) adds the shared file/camera GRU runtime and a proposed strict
+artifact/export contract. Alikhan should review `gru_model.py` and the artifact
+schema before exporting his trained model. Asylkhan should use the documented
+forecast states, original frame/time and model IDs, without inventing percentages
+or predictions when the model is unavailable. Trained weights are not supplied yet.
+
 For handover, the anticipation target is the receiver's first contact during a
 confirmed transfer. Completion is a separate annotation. Contact without a transfer
 is incomplete. Giver/receiver roles are ground truth, not feature inputs.

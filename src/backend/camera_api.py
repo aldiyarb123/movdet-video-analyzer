@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
 from .camera_models import CameraList, CameraSources, CameraStart, CameraStatus
 from .cameras import TERMINAL_CAMERA
+from src.vision.anticipation_artifact import ArtifactError
 
 
 def camera_router(manager, settings):
@@ -26,12 +27,15 @@ def camera_router(manager, settings):
 
     @router.post("", response_model=CameraStatus, status_code=201,
                  responses={404: {"description": "Unknown configured source"},
+                            503: {"description": "GRU artifact or selected inference device unavailable"},
                             409: {"description": "A camera is already active"}})
     def start(request: CameraStart):
         try:
             return manager.start(request)
         except KeyError:
             raise HTTPException(404, "Camera source is not configured.") from None
+        except ArtifactError as exc:
+            raise HTTPException(503, {"code": exc.code, "message": str(exc)}) from None
         except RuntimeError as exc:
             raise HTTPException(409, str(exc)) from None
 
