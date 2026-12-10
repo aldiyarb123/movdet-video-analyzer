@@ -282,6 +282,11 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 {job.settings.anticipation?.enabled
                   ? `on (${job.settings.anticipation.model_id}, ${job.settings.anticipation.device}, ` +
                     `${job.settings.anticipation.horizons_s.join("/")} s)`
+                  : "off"}{" "}
+                · alerts{" "}
+                {job.settings.alerts?.enabled
+                  ? `on (${job.settings.alerts.actions.join(", ")}; ${job.settings.alerts.object_classes.join(", ")}; ` +
+                    `${job.settings.alerts.save_clips ? "clips" : "no clips"})`
                   : "off"}
               </span>
               <button

@@ -588,3 +588,23 @@ select {
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 0 14px;
 }
+
+.horizonBadge {
+  padding: 2px 8px;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #e2e8f0;
+}
+
+.alertSettings {
+  margin: 4px 0 8px 26px;
+}
+
+.savedAlerts {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.8;
+}

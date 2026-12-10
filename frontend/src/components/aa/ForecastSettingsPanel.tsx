@@ -12,6 +12,7 @@ import {
   type ForecastForm,
   type ForecastSource,
 } from "../../api/aa/forecastSettings";
+import { ALERT_LIMITS } from "../../api/aa/alerts";
 import type { ModelsResponse } from "../../api/aa/models";
 import type { HorizonS, InferenceDevice, TargetClass } from "../../api/jobs";
 import type { ForecastAction } from "../../api/aa/forecasts";
@@ -27,6 +28,16 @@ interface ForecastSettingsPanelProps {
   classes: string[];
 }
 
+const NUMBER_FIELDS: Array<{ field: keyof typeof ALERT_LIMITS; label: string; step: number }> = [
+  { field: "min_score", label: "Minimum score", step: 0.05 },
+  { field: "grouping_window_s", label: "Grouping window (s)", step: 0.1 },
+  { field: "pre_roll_s", label: "Pre-roll (s)", step: 0.5 },
+  { field: "post_roll_s", label: "Post-roll (s)", step: 0.5 },
+  { field: "max_clip_s", label: "Max clip (s)", step: 1 },
+];
+
+const CLIP_FIELDS = new Set<string>(["pre_roll_s", "post_roll_s", "max_clip_s"]);
+
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
@@ -41,6 +52,7 @@ export default function ForecastSettingsPanel({
   classes,
 }: ForecastSettingsPanelProps) {
   const update = (changes: Partial<ForecastForm>) => onChange({ ...form, ...changes });
+  const updateAlerts = (changes: Partial<ForecastForm["alerts"]>) => update({ alerts: { ...form.alerts, ...changes } });
   const horizons = availableHorizons(form, models);
   const added = requiredClasses(form).filter((name) => !classes.includes(name));
   const installed = models?.models ?? [];
@@ -62,6 +74,7 @@ export default function ForecastSettingsPanel({
             update({
               featuresEnabled: event.target.checked,
               anticipationEnabled: event.target.checked ? form.anticipationEnabled : false,
+              alerts: event.target.checked ? form.alerts : { ...form.alerts, enabled: false },
             })
           }
         />
@@ -76,6 +89,7 @@ export default function ForecastSettingsPanel({
             update({
               anticipationEnabled: event.target.checked,
               featuresEnabled: event.target.checked ? true : form.featuresEnabled,
+              alerts: event.target.checked ? form.alerts : { ...form.alerts, enabled: false },
             })
           }
         />
@@ -183,6 +197,81 @@ export default function ForecastSettingsPanel({
             calibrated probabilities.
           </p>
         </>
+      )}
+
+      <label className="switchLabel">
+        <input
+          type="checkbox"
+          checked={form.alerts.enabled}
+          onChange={(event) =>
+            update({
+              alerts: { ...form.alerts, enabled: event.target.checked },
+              anticipationEnabled: event.target.checked ? true : form.anticipationEnabled,
+              featuresEnabled: event.target.checked ? true : form.featuresEnabled,
+            })
+          }
+        />
+        Save alerts and evidence clips to history (DIP-60)
+      </label>
+
+      {form.alerts.enabled && (
+        <div className="alertSettings">
+          <span className="fieldLabel">Alert actions (saved by the backend)</span>
+          <div className="chips">
+            {ACTIONS.map((action) => (
+              <label key={action} className="checkChip">
+                <input
+                  type="checkbox"
+                  checked={form.alerts.actions.includes(action)}
+                  onChange={() => updateAlerts({ actions: toggle<ForecastAction>(form.alerts.actions, action) })}
+                />
+                {action}
+              </label>
+            ))}
+          </div>
+          <span className="fieldLabel">Alert objects</span>
+          <div className="chips">
+            {TARGET_CLASSES.map((name) => (
+              <label key={name} className="checkChip">
+                <input
+                  type="checkbox"
+                  checked={form.alerts.object_classes.includes(name)}
+                  onChange={() => updateAlerts({ object_classes: toggle<TargetClass>(form.alerts.object_classes, name) })}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+          <div className="forecastGrid">
+            {NUMBER_FIELDS.map(({ field, label, step }) => (
+              <label key={field}>
+                {label}
+                <input
+                  type="number"
+                  step={step}
+                  min={ALERT_LIMITS[field][0]}
+                  max={ALERT_LIMITS[field][1]}
+                  value={form.alerts[field]}
+                  disabled={!form.alerts.save_clips && CLIP_FIELDS.has(field)}
+                  onChange={(event) => updateAlerts({ [field]: Number(event.target.value) })}
+                />
+              </label>
+            ))}
+          </div>
+          <label className="switchLabel">
+            <input
+              type="checkbox"
+              checked={form.alerts.save_clips}
+              onChange={(event) => updateAlerts({ save_clips: event.target.checked })}
+            />
+            Record evidence clips (pre-roll / post-roll, preview frames)
+          </label>
+          <p className="hint">
+            The minimum score applies to the first forecast in addition to the model&apos;s own threshold; it is a softmax
+            score, not a probability. Alert actions are sent to the backend; the display filter above only hides results
+            on screen. Without an installed model the backend refuses the request (HTTP 503).
+          </p>
+        </div>
       )}
 
       {check.errors.map((message) => (
