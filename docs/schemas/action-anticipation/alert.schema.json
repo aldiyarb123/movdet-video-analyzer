@@ -1,0 +1,394 @@
+{
+  "$defs": {
+    "AlertSettings": {
+      "additionalProperties": false,
+      "description": "Opt in to persistent alerts and video recording; model thresholds still apply.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "actions": {
+          "items": {
+            "enum": [
+              "pickup",
+              "handover"
+            ],
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 1,
+          "title": "Actions",
+          "type": "array"
+        },
+        "object_classes": {
+          "items": {
+            "enum": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ],
+            "type": "string"
+          },
+          "maxItems": 3,
+          "minItems": 1,
+          "title": "Object Classes",
+          "type": "array"
+        },
+        "min_score": {
+          "default": 0.0,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Min Score",
+          "type": "number"
+        },
+        "grouping_window_s": {
+          "default": 1.0,
+          "maximum": 5,
+          "minimum": 0.1,
+          "title": "Grouping Window S",
+          "type": "number"
+        },
+        "save_clips": {
+          "default": true,
+          "title": "Save Clips",
+          "type": "boolean"
+        },
+        "pre_roll_s": {
+          "default": 3.0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Pre Roll S",
+          "type": "number"
+        },
+        "post_roll_s": {
+          "default": 3.0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Post Roll S",
+          "type": "number"
+        },
+        "max_clip_s": {
+          "default": 20.0,
+          "maximum": 30,
+          "minimum": 1,
+          "title": "Max Clip S",
+          "type": "number"
+        }
+      },
+      "title": "AlertSettings",
+      "type": "object"
+    },
+    "ClipInfo": {
+      "properties": {
+        "state": {
+          "enum": [
+            "pending",
+            "encoding",
+            "ready",
+            "partial",
+            "disabled",
+            "failed",
+            "interrupted",
+            "missing"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "requested_start_s": {
+          "title": "Requested Start S",
+          "type": "number"
+        },
+        "requested_end_s": {
+          "title": "Requested End S",
+          "type": "number"
+        },
+        "start_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start S"
+        },
+        "end_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End S"
+        },
+        "pre_roll_complete": {
+          "default": false,
+          "title": "Pre Roll Complete",
+          "type": "boolean"
+        },
+        "post_roll_complete": {
+          "default": false,
+          "title": "Post Roll Complete",
+          "type": "boolean"
+        },
+        "fps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fps"
+        },
+        "frames": {
+          "default": 0,
+          "title": "Frames",
+          "type": "integer"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "sample_timestamps_s": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Sample Timestamps S",
+          "type": "array"
+        },
+        "gaps_s": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "title": "Gaps S",
+          "type": "array"
+        },
+        "codec": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Codec"
+        }
+      },
+      "required": [
+        "state",
+        "requested_start_s",
+        "requested_end_s"
+      ],
+      "title": "ClipInfo",
+      "type": "object"
+    },
+    "Confirmation": {
+      "properties": {
+        "status": {
+          "default": "unreviewed",
+          "enum": [
+            "unreviewed",
+            "confirmed",
+            "rejected",
+            "uncertain"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "revision": {
+          "default": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "reviewed_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed At"
+        },
+        "reviewer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewer"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "title": "Confirmation",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "source_kind": {
+      "enum": [
+        "file",
+        "camera"
+      ],
+      "title": "Source Kind",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "forecast": {
+      "additionalProperties": true,
+      "description": "Immutable first runtime-forecast.schema.json record, including its original issued_at.",
+      "title": "Forecast",
+      "type": "object"
+    },
+    "last_forecast": {
+      "additionalProperties": true,
+      "title": "Last Forecast",
+      "type": "object"
+    },
+    "forecast_count": {
+      "title": "Forecast Count",
+      "type": "integer"
+    },
+    "peak_score": {
+      "title": "Peak Score",
+      "type": "number"
+    },
+    "policy_version": {
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "policy": {
+      "$ref": "#/$defs/AlertSettings"
+    },
+    "confirmation": {
+      "$ref": "#/$defs/Confirmation"
+    },
+    "review_history": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Review History",
+      "type": "array"
+    },
+    "clip": {
+      "$ref": "#/$defs/ClipInfo"
+    },
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "updated_at": {
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "source_kind",
+    "run_id",
+    "source_id",
+    "forecast",
+    "last_forecast",
+    "forecast_count",
+    "peak_score",
+    "policy_version",
+    "policy",
+    "confirmation",
+    "review_history",
+    "clip",
+    "created_at",
+    "updated_at"
+  ],
+  "title": "AlertResource",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://movdet-video-analyzer.local/schemas/action-anticipation/alert.schema.json"
+}

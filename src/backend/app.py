@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from pydantic import ValidationError
 
 from src.reporting.export import TrackReport, build_report, export_csv_report
@@ -26,6 +26,8 @@ from .schemas import TERMINAL, AnalysisSettings, Health, Job, JobList, JobStatus
 from .camera_api import camera_router
 from .camera_models import load_camera_sources
 from .cameras import CameraManager
+from .alert_api import alert_router
+from .alerts import AlertStore, AlertStorageError
 from src.vision.anticipation import preflight
 from src.vision.anticipation_artifact import ArtifactError, read_artifact, MODEL_ID
 
@@ -54,13 +56,21 @@ def parse_settings(raw: str | None) -> AnalysisSettings:
 
 def create_app(settings: Settings | None = None, camera_manager: CameraManager | None = None) -> FastAPI:
     settings = settings or Settings()
+    alerts = AlertStore(Path(settings.data_dir) / "alerts")
     manager = JobManager(settings.data_dir, settings.processor, model_root=settings.anticipation_models_root)
     cameras = camera_manager or CameraManager(load_camera_sources(settings.camera_sources_path),
-                                               model_root=settings.anticipation_models_root)
+                                               model_root=settings.anticipation_models_root, alerts_root=alerts.root)
+    if camera_manager is not None and hasattr(cameras, "alerts_root"):
+        cameras.alerts_root = alerts.root
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         try:
+            if alerts.db_path.is_file():
+                try:
+                    await asyncio.to_thread(alerts.interrupt_pending)
+                except AlertStorageError:
+                    pass  # Alert operations return explicit 503; ordinary analysis remains available.
             yield
         finally:
             await asyncio.to_thread(cameras.shutdown)
@@ -75,7 +85,14 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
     app.state.manager = manager
     app.state.settings = settings
     app.state.cameras = cameras
+    app.state.alerts = alerts
     app.include_router(camera_router(cameras, settings))
+    app.include_router(alert_router(alerts))
+
+    @app.exception_handler(AlertStorageError)
+    async def alert_storage_error(_request, _exc):
+        return JSONResponse(status_code=503, content={"detail": {"code": "alert_storage_unavailable",
+                            "message": "Alert history/evidence storage is unavailable."}})
 
     def get_job(job_id: str) -> Job:
         job = manager.get(job_id)

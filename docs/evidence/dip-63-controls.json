@@ -1,0 +1,12 @@
+[
+  {"scenario": "corrupt or unsupported video", "expected": "job ends failed with a reason; service keeps running",
+   "observed": "NOT RUN YET", "passed": false, "evidence": "fill after running (DIP-14/DIP-56 tests or manual)"},
+  {"scenario": "camera disconnect during live processing", "expected": "insufficient_data / reconnect state, no forecasts invented",
+   "observed": "NOT RUN YET", "passed": false, "evidence": "DIP-56 verification"},
+  {"scenario": "partial or incompatible feature cache", "expected": "rejected before evaluation",
+   "observed": "NOT RUN YET", "passed": false, "evidence": "tests/test_aa_labels_features.py"},
+  {"scenario": "low FPS input", "expected": "frames are not invented; sparse_history instead of forecasts",
+   "observed": "NOT RUN YET", "passed": false, "evidence": "DIP-52 verification"},
+  {"scenario": "person crossing / ID switch", "expected": "possible_id_switch flagged, history reset",
+   "observed": "NOT RUN YET", "passed": false, "evidence": "own recording"}
+]

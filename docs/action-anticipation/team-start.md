@@ -31,6 +31,13 @@ The [DIP-56 camera worker](dip-56.md) supplies live webcam/RTSP frames and the s
 observations/features over an ACK-paced WebSocket. For DIP-59, Asylkhan should read
 its frame/overlay contract and render/acknowledge one complete message at a time.
 
+[DIP-60](dip-60.md) adds the persistent alerts/history/evidence contract for the
+forecast and history screens. Opt in with `settings.alerts.enabled=true` only
+alongside anticipation; recording defaults off. Read `/api/alerts`, retain the
+immutable first forecast, handle explicit clip states and keep manual event
+confirmation separate. Use page cursors with unchanged filters for history and
+JSON/CSV exports. The current local API requires no external API/Bearer token.
+
 [DIP-58](dip-58.md) adds the shared file/camera GRU runtime and a proposed strict
 artifact/export contract. Alikhan should review `gru_model.py` and the artifact
 schema before exporting his trained model. Asylkhan should use the documented
