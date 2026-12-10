@@ -147,3 +147,29 @@ Native backend on Windows (the Docker container cannot open a host webcam): run
 with `requirements.txt` and `requirements-ml.txt`, then use `npm run dev`. An RTSP
 source can be registered in `config/cameras.local.json` (see
 `docs/action-anticipation/dip-56.md`).
+
+## Forecasts and alerts on video (DIP-61)
+
+**Alerts are mocked until DIP-60; their shape is derived from runtime-forecast fields
+only.** Everything about alerts lives in `src/api/aa/alerts.ts` behind
+`ALERTS_SOURCE = "mock"`; fields marked MOCK-ONLY (`alert_id`, `repeats`, `status`)
+exist only in the mock. DIP-60 replaces this one module.
+
+- Only `state = forecast` creates or refreshes an alert. `below_threshold`, `no_event`,
+  `insufficient_data` and `expired` never do; they are listed under
+  **Latest sampled candidates** with their own wording and reasons.
+- Repeated forecasts for the same source + object + people + action inside the active
+  window refresh one card (`×N`); a card ends when source time passes
+  `horizon_end_time_s` (live: also when `remaining_horizon_s` elapses locally). An
+  ended alert disappears; it is never shown as an action that happened.
+- Cards show the expected action and shortest horizon, object/person track IDs, the
+  original issue frame and time (`issued at frame N`, observation seconds, UTC issue
+  time), `score … (threshold …)` and the model version. No percentages.
+- Live camera: while an alert is active, boxes whose track IDs (`object_id`,
+  `person_ids`) are present in the current frame of the same connection are
+  highlighted with "issued at frame N"; a missing ID is not highlighted, and a new
+  `connection_id`, stop or failure drops all alerts.
+- Recording: boxes are highlighted only on the frame where a forecast was issued; the
+  "Forecasts at t" panel uses only forecasts observed up to the current video time, so
+  seeking in either direction never reveals later forecasts. All alert episodes of a
+  finished job are written to the mock store for the forecast log (DIP-62).
