@@ -9,6 +9,12 @@ import type { CameraStatus } from "../../api/cameras";
 /** A received frame without its JPEG payload (the image is kept separately). */
 export type LiveFrame = Omit<CameraFrameMessage, "jpeg_base64">;
 
+export function withoutJpeg(frame: CameraFrameMessage): LiveFrame {
+  const copy: Partial<CameraFrameMessage> = { ...frame };
+  delete copy.jpeg_base64;
+  return copy as LiveFrame;
+}
+
 export interface LiveStats {
   startedAt: number;
   frames: number;

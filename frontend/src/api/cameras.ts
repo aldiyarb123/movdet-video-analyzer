@@ -85,8 +85,11 @@ export async function listCameraSources(): Promise<CameraSourceInfo[]> {
   return data.sources as CameraSourceInfo[];
 }
 
-/** 404 unknown source, 409 another camera is active, 422 invalid settings, 503 model/device. */
-export async function startCamera(body: CameraStartInput): Promise<CameraStatus> {
+/**
+ * 404 unknown source, 409 another camera is active, 422 invalid settings, 503 model/device.
+ * A full CameraStart (from a previous session's status) restarts with the same settings.
+ */
+export async function startCamera(body: CameraStartInput | CameraStart): Promise<CameraStatus> {
   return asStatus(await readJson(await postJson("/cameras", body)));
 }
 
