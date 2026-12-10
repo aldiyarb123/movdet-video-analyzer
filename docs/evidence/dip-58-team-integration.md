@@ -15,6 +15,10 @@ Reviewed baseline: `7540988` (`main`, including the real results viewer).
 - PR [#30](https://github.com/aldiyarb123/movdet-video-analyzer/pull/30),
   `bf6fbc1`: open final-evaluation implementation, with no real dataset results.
   It needs the small compatibility patch below when combining with this follow-up.
+- PR [#31](https://github.com/aldiyarb123/movdet-video-analyzer/pull/31),
+  `ca108ba`: open annotation UI. Local build/lint, 30 frontend tests and two Python
+  export/loader tests passed. Its four-episode exported fixture also passes this
+  follow-up's updated label loader, preserving the receiver-contact target.
 
 ## Changes and checks
 
@@ -62,11 +66,24 @@ and `source=public` in an ignored output directory. Running `aa_build` then retu
 exit code 1 with the expected pending-review message. No labels were fabricated.
 This two-second bus clip cannot train or evaluate pickup/handover anticipation.
 
-The PR #29 browser upload created a real pipeline job for this same public file.
-Backend evidence: `done`, 24 frames at 12 FPS, 4 tracks, 3 moving, no error.
-Final viewer playback/seek/reload verification is pending because macOS locked
-before the final screen could be inspected. Backend completion alone does not
-establish that every frontend interaction passed.
+The first PR #29 browser upload created a real pipeline job for this public file:
+`done`, 24 frames at 12 FPS, 4 tracks, 3 moving, no processing error. Chrome then
+showed the explicit video decode error for the original FMP4-coded clip. Backend
+completion alone does not establish that playback works.
+
+After macOS was unlocked, a separate H.264/yuv420p/faststart copy (five loops of
+the public diagnostic, 10 s, 120 frames, 12 FPS, no audio) was uploaded through
+the UI. Job `b32daeec3679` progressed from Running to Done with 8 tracks, 7 moving.
+Native browser inspection verified decoded video with aligned visible boxes,
+selection of track #10 seeking to frame 49 / 4.08 s, stepping to frame 50 / 4.17 s,
+playback advancing to frame 90, paused frame stepping, moving-only filtering
+(the stationary track disappears), and page reload reopening the same completed
+job at frame zero. This is an application smoke test, not action anticipation.
+The supplied H.264 test file stays outside Git; the original public file is preserved.
+
+Both GitHub Actions jobs passed for implementation commit `0399471`:
+[run 48480003885](https://github.com/aldiyarb123/movdet-video-analyzer/actions/runs/48480003885).
+The subsequent commit updates evidence only.
 
 ## Pending evaluation PR compatibility
 
