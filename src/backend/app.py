@@ -93,6 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if content_type and not content_type.startswith(ALLOWED_CONTENT_TYPES):
             raise HTTPException(415, f"Unsupported content type: {content_type}.")
         analysis = parse_settings(settings_json)
+        if analysis.features.enabled and settings.processor == "stub":
+            raise HTTPException(422, "Feature extraction requires MOVDET_PROCESSOR=pipeline.")
 
         tmp_dir = settings.data_dir / "tmp"
         tmp_dir.mkdir(parents=True, exist_ok=True)
@@ -184,6 +186,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             })
         return TracksResponse(job_id=job_id, fps=result.get("fps", 0.0), frames=result.get("frames", 0),
                               width=result.get("width", 0), height=result.get("height", 0), tracks=tracks)
+
+    @app.get("/api/jobs/{job_id}/features", tags=["results"], response_class=FileResponse,
+             responses={404: {"description": "Job or feature cache not found"},
+                        409: {"description": "Job has not completed successfully"}})
+    def job_features(job_id: str) -> FileResponse:
+        """DIP-52: complete causal pose/interaction cache; schema + frames + end record."""
+        read_result(job_id)
+        path = manager.output_dir(job_id) / "features.jsonl"
+        if not path.is_file():
+            raise HTTPException(404, "No feature cache: enable features when creating the job.")
+        return FileResponse(path, media_type="application/x-ndjson", filename=f"motionscope-{job_id}-features.jsonl")
 
     def report_tracks(job_id: str) -> list[TrackReport]:
         result = read_result(job_id)
