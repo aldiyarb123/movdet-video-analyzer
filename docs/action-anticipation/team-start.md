@@ -23,6 +23,24 @@ The first shared agreement is the data contract. The proposed observation format
 is described in [DIP-49](dip-49.md); Alikhan reviews it in DIP-47. Agree on field
 names, time units and coordinates before integrating parallel work.
 
+The DIP-52 implementation adds a [versioned pose/interaction feature contract](dip-52.md)
+for DIP-53 training caches and DIP-58 inference. It uses 149 ordered values with
+missing-data masks; both paths share the same causal extractor.
+
+The [DIP-56 camera worker](dip-56.md) supplies live webcam/RTSP frames and the same
+observations/features over an ACK-paced WebSocket. For DIP-59, Asylkhan should read
+its frame/overlay contract and render/acknowledge one complete message at a time.
+
+[DIP-58](dip-58.md) adds the shared file/camera GRU runtime and a proposed strict
+artifact/export contract. Alikhan should review `gru_model.py` and the artifact
+schema before exporting his trained model. Asylkhan should use the documented
+forecast states, original frame/time and model IDs, without inventing percentages
+or predictions when the model is unavailable. Trained weights are not supplied yet.
+
+For handover, the anticipation target is the receiver's first contact during a
+confirmed transfer. Completion is a separate annotation. Contact without a transfer
+is incomplete. Giver/receiver roles are ground truth, not feature inputs.
+
 ## First task for each member
 
 | Member | First issue | Concrete outcome |

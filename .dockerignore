@@ -6,6 +6,7 @@
 .venv
 venv
 .env
+config/*.local.json
 data
 out
 runs
@@ -20,3 +21,4 @@ diagrams
 *.mkv
 *.pt
 *.onnx
+models

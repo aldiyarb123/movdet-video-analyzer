@@ -17,8 +17,9 @@ from .config import Settings
 def main(argv: list[str] | None = None) -> None:
     out = Path((argv or sys.argv[1:] or ["docs/api/openapi.json"])[0])
     with tempfile.TemporaryDirectory() as tmp:
-        app = create_app(Settings(data_dir=Path(tmp)))
+        app = create_app(Settings(data_dir=Path(tmp), camera_sources_path=Path(tmp) / "cameras.local.json"))
         spec = app.openapi()
+        app.state.cameras.shutdown()
         app.state.manager.shutdown()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(spec, indent=2) + "\n")

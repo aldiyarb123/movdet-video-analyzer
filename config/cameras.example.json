@@ -1,0 +1,12 @@
+{
+  "webcam-0": {
+    "kind": "webcam",
+    "label": "Local webcam",
+    "device": 0
+  },
+  "entrance": {
+    "kind": "rtsp",
+    "label": "Entrance",
+    "url": "rtsp://CAMERA_HOST:554/STREAM_PATH"
+  }
+}
