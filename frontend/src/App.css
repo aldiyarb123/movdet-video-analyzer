@@ -510,3 +510,71 @@ select {
   color: #475569;
   background: #f1f5f9;
 }
+
+/* DIP-61: forecast alerts and candidate states */
+.alertCard {
+  border: 1px solid #fed7aa;
+  border-left: 4px solid #f97316;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  background: #fff7ed;
+}
+
+.alertCard.action-handover {
+  border-color: #fecdd3;
+  border-left-color: #e11d48;
+  background: #fff1f2;
+}
+
+.alertCard.expired {
+  opacity: 0.6;
+}
+
+.alertCard header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.alertCard p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.repeatBadge {
+  padding: 2px 8px;
+  border-radius: 30px;
+  font-size: 12px;
+  background: #fde68a;
+  color: #78350f;
+}
+
+.subheading {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+
+.candidates dl {
+  margin: 0;
+  font-size: 14px;
+}
+
+.candidates dt {
+  margin-top: 8px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.candidates dt.state-forecast {
+  color: #c2410c;
+}
+
+.candidates dt.state-insufficient {
+  color: #b45309;
+}
+
+.candidates dd {
+  margin: 3px 0 0 12px;
+}

@@ -1,9 +1,13 @@
 // DIP-59: live camera view. Each JPEG is drawn with the detections and poses of
 // the same frame message, then acknowledged; connection loss, stale frames and
 // stops are shown explicitly and old data is never presented as current.
+// DIP-61: active forecast alerts highlight their object/participant track IDs
+// in the current frame of the same connection; a new connection drops them.
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { describeCode, describeForecastError } from "../../api/aa/forecastSettings";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTracker, saveAlerts, type ForecastAlert } from "../../api/aa/alerts";
+import { describeCode, describeForecastError, loadForecastForm } from "../../api/aa/forecastSettings";
+import type { ForecastAction, ForecastRecord } from "../../api/aa/forecasts";
 import { openCameraStream, type DecodedImage } from "../../api/cameraStream";
 import { startCamera, stopCamera } from "../../api/cameras";
 import {
@@ -16,6 +20,9 @@ import {
   type LiveState,
 } from "./liveState";
 import { drawLiveFrame, type DrawOptions } from "./drawLiveFrame";
+import AlertCard from "../aa/AlertCard";
+import CandidatesPanel from "../aa/CandidatesPanel";
+import { highlightsFromAlerts } from "../aa/forecastHighlights";
 import "./LiveCameraView.css";
 
 interface LiveCameraViewProps {
@@ -27,6 +34,19 @@ interface LiveCameraViewProps {
 const TICK_MS = 250;
 const KEYPOINT_CONFIDENCE = 0.5;
 const WARMUP_FLAGS = new Set(["warmup", "sparse_history"]);
+
+interface SampledForecasts {
+  state: string;
+  frame_id: number;
+  timestamp_s: number;
+  forecasts: ForecastRecord[];
+}
+
+function presentTrackIds(frame: { detections: { track_id: number | null }[] }): Set<number> {
+  const ids = new Set<number>();
+  for (const detection of frame.detections) if (detection.track_id !== null) ids.add(detection.track_id);
+  return ids;
+}
 
 function formatDuration(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -53,6 +73,29 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
   const optionsRef = useRef<DrawOptions>({ showBoxes, showPoses, keypointConfidence: KEYPOINT_CONFIDENCE });
   const sizeRef = useRef(stageSize);
 
+  // DIP-61 forecasts: tracker of active alerts for the current connection.
+  const [tracker] = useState(() => new AlertTracker());
+  const trackerConnection = useRef<number | null>(null);
+  const lastSourceTime = useRef(0);
+  const [alerts, setAlerts] = useState<ForecastAlert[]>([]);
+  const alertsRef = useRef<ForecastAlert[]>([]);
+  const [sampled, setSampled] = useState<SampledForecasts | null>(null);
+  const [actions] = useState<ReadonlySet<ForecastAction>>(() => new Set(loadForecastForm("camera").displayActions));
+
+  const publishAlerts = useCallback(
+    (changed: ForecastAlert[]) => {
+      if (changed.length) void saveAlerts(changed);
+      alertsRef.current = tracker.list();
+      setAlerts(alertsRef.current);
+    },
+    [tracker]
+  );
+
+  const dropAlerts = useCallback(() => {
+    publishAlerts(tracker.clear());
+    setSampled(null);
+  }, [publishAlerts, tracker]);
+
   const send = useCallback((event: LiveEvent) => {
     shadow.current = liveReducer(shadow.current, event);
     setState(shadow.current);
@@ -65,7 +108,15 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
 
   useEffect(() => {
     const close = openCameraStream(cameraId, {
-      onStatus: (status) => send({ type: "status", status, now: performance.now() }),
+      onStatus: (status) => {
+        const ended = ["stopping", "stopped", "failed"].includes(status.status);
+        const newConnection = trackerConnection.current !== null && status.connection_id > trackerConnection.current;
+        if (ended || newConnection) {
+          dropAlerts();
+          trackerConnection.current = ended ? null : status.connection_id;
+        }
+        send({ type: "status", status, now: performance.now() });
+      },
       onSocket: (socketState, reason) => send({ type: "socket", state: socketState, reason, now: performance.now() }),
       onFrame: (frame, image) => {
         const started = performance.now();
@@ -77,10 +128,27 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
         const meta = withoutJpeg(frame);
         imageRef.current?.close();
         imageRef.current = image;
+
+        // Forecast alerts never cross connections.
+        if (trackerConnection.current !== frame.connection_id) {
+          if (trackerConnection.current !== null) dropAlerts();
+          trackerConnection.current = frame.connection_id;
+        }
+        const now = performance.now();
+        lastSourceTime.current = frame.timestamp_s;
+        publishAlerts([...tracker.expire(frame.timestamp_s, now), ...tracker.ingest(frame.forecasts, now)]);
+        if (frame.anticipation.state !== "not_sampled") {
+          setSampled({ state: frame.anticipation.state, frame_id: frame.frame_id, timestamp_s: frame.timestamp_s, forecasts: frame.forecasts });
+        }
+
         const canvas = canvasRef.current;
         if (canvas) {
           const mode = shadow.current.status?.stale ? "dim" : "live";
-          drawLiveFrame(canvas, sizeRef.current.width, sizeRef.current.height, image, meta, mode, optionsRef.current);
+          const highlights = highlightsFromAlerts(alertsRef.current, frame.source_id, presentTrackIds(frame), actions);
+          drawLiveFrame(canvas, sizeRef.current.width, sizeRef.current.height, image, meta, mode, {
+            ...optionsRef.current,
+            highlights,
+          });
         }
         // The stream client sends the ACK after this handler returns.
         send({ type: "frame", frame: meta, now: performance.now(), renderMs: performance.now() - started });
@@ -91,12 +159,17 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
       imageRef.current?.close();
       imageRef.current = null;
     };
-  }, [cameraId, send]);
+  }, [actions, cameraId, dropAlerts, publishAlerts, send, tracker]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => send({ type: "tick", now: performance.now() }), TICK_MS);
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      const ended = tracker.expire(lastSourceTime.current, now);
+      if (ended.length) publishAlerts(ended);
+      send({ type: "tick", now });
+    }, TICK_MS);
     return () => window.clearInterval(timer);
-  }, [send]);
+  }, [publishAlerts, send, tracker]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -109,6 +182,10 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
   }, []);
 
   const view = deriveView(state);
+  const highlights = useMemo(
+    () => (state.frame ? highlightsFromAlerts(alerts, state.frame.source_id, presentTrackIds(state.frame), actions) : new Map()),
+    [alerts, state.frame, actions]
+  );
 
   // Redraw on state changes (stale, reconnect, stop…), resize and overlay toggles.
   useEffect(() => {
@@ -122,8 +199,9 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
       showBoxes,
       showPoses,
       keypointConfidence: KEYPOINT_CONFIDENCE,
+      highlights,
     });
-  }, [state.frame, view.image, stageSize, showBoxes, showPoses]);
+  }, [state.frame, view.image, stageSize, showBoxes, showPoses, highlights]);
 
   const status = state.status;
   const terminal = status?.status === "stopped" || status?.status === "failed";
@@ -271,6 +349,36 @@ export default function LiveCameraView({ cameraId, onBack, onOpenCamera }: LiveC
                 </li>
               ))}
             </ul>
+          </section>
+
+          <section className="resultsCard">
+            <h2>Forecasts</h2>
+            {status?.settings.settings.anticipation?.enabled !== true ? (
+              <p className="hint">Forecasting is off for this camera (enable it in Forecast mode before starting).</p>
+            ) : (
+              <>
+                <p className="hint">
+                  Showing {[...actions].join(" and ") || "no actions"} (display filter). Alerts end when their horizon
+                  passes; they never mean the action happened.
+                </p>
+                {alerts.filter((alert) => actions.has(alert.action)).length === 0 && (
+                  <p className="emptyText">No active forecast alerts.</p>
+                )}
+                {alerts
+                  .filter((alert) => actions.has(alert.action))
+                  .map((alert) => (
+                    <AlertCard key={alert.alert_id} alert={alert} />
+                  ))}
+                <h3 className="subheading">Latest sampled candidates</h3>
+                <CandidatesPanel
+                  frameState={sampled?.state ?? null}
+                  frameId={sampled?.frame_id ?? null}
+                  observationTime={sampled?.timestamp_s ?? null}
+                  forecasts={sampled?.forecasts ?? []}
+                  actions={actions}
+                />
+              </>
+            )}
           </section>
 
           <section className="resultsCard">
