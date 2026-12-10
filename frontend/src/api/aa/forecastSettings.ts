@@ -164,7 +164,7 @@ function pickList<T>(value: unknown, allowed: readonly T[], fallback: T[]): T[] 
 
 /** Restore the last form for a source; invalid stored values fall back to defaults. */
 export function loadForecastForm(source: ForecastSource): ForecastForm {
-  let raw: unknown = null;
+  let raw: unknown;
   try {
     raw = JSON.parse(localStorage.getItem(STORAGE_PREFIX + source) ?? "null");
   } catch {
