@@ -3,4 +3,5 @@
 # then:                        pip install -r requirements-ml.txt
 # Licence: Ultralytics is AGPL-3.0 (risk R1, ADR-0001).
 ultralytics>=8.3,<9
+torch>=2.6  # DIP-58: restricted state_dict loading and explicit CPU/MPS/CUDA inference
 lap>=0.5.12   # needed by the ByteTrack/BoT-SORT trackers; avoids a runtime auto-install

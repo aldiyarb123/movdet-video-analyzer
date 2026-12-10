@@ -17,6 +17,7 @@ import shutil
 import threading
 import time
 import uuid
+from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,13 +67,15 @@ def stub_processor(video: Path, out_dir: Path, settings: dict, progress: Progres
     return {**meta, "tracks": []}
 
 
-def pipeline_processor(video: Path, out_dir: Path, settings: dict, progress: ProgressFn, should_stop: StopFn) -> dict:
+def pipeline_processor(video: Path, out_dir: Path, settings: dict, progress: ProgressFn, should_stop: StopFn,
+                       *, model_root=None) -> dict:
     """Real analysis: detector + tracker + motion filter + extractor (DIP-15, DIP-16)."""
     try:
         from src.vision.pipeline import run_pipeline
     except ImportError as exc:  # pragma: no cover - depends on which tasks are merged
         raise RuntimeError("Pipeline is not installed yet (src/vision/pipeline.py, DIP-16).") from exc
-    return run_pipeline(video, out_dir, settings, progress=progress, should_stop=should_stop)
+    return run_pipeline(video, out_dir, settings, progress=progress, should_stop=should_stop,
+                        model_root=model_root)
 
 
 PROCESSORS: dict[str, Processor] = {"stub": stub_processor, "pipeline": pipeline_processor}
@@ -83,10 +86,11 @@ def _now() -> datetime:
 
 
 class JobManager:
-    def __init__(self, data_dir: Path, processor: Processor | str = "stub", workers: int = 1) -> None:
+    def __init__(self, data_dir: Path, processor: Processor | str = "stub", workers: int = 1, *, model_root=None) -> None:
         self.root = Path(data_dir) / "jobs"
         self.root.mkdir(parents=True, exist_ok=True)
         self.processor = PROCESSORS[processor] if isinstance(processor, str) else processor
+        self.model_root = model_root
         self._jobs: dict[str, Job] = {}
         self._stop: dict[str, threading.Event] = {}
         self._lock = threading.RLock()
@@ -201,7 +205,8 @@ class JobManager:
         out_dir = self.output_dir(job_id)
         out_dir.mkdir(parents=True, exist_ok=True)
         try:
-            result = self.processor(
+            processor = partial(self.processor, model_root=self.model_root) if self.processor is pipeline_processor else self.processor
+            result = processor(
                 self.video_path(job_id), out_dir, job.settings.model_dump(),
                 lambda p: self._update(job_id, progress=p), stop.is_set,
             )

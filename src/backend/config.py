@@ -23,6 +23,8 @@ class Settings:
             "http://localhost:8080,http://127.0.0.1:8080").split(",") if x.strip()))
     camera_ack_timeout_s: float = 5.0
     camera_send_timeout_s: float = 1.0
+    anticipation_models_root: Path = field(default_factory=lambda: Path(os.environ.get(
+        "MOVDET_ANTICIPATION_MODELS", "models/anticipation")))
 
     @property
     def max_upload_bytes(self) -> int:

@@ -1,0 +1,134 @@
+{
+  "verification_date": "2026-12-10",
+  "hardware": {
+    "cpu": "Apple M1 Pro",
+    "memory_gib": 16,
+    "os": "macOS 26.2 arm64"
+  },
+  "trained_model_available": false,
+  "accuracy_measured": false,
+  "benchmarks": {
+    "cpu": {
+      "model_version": "untrained-benchmark-only-v1",
+      "artifact_purpose": "test_fixture",
+      "weights_sha256": "ffa93b2aa4015d3d2d2ab0c78299cd34f3b174c428af23916d6956b33ab600ac",
+      "device": "cpu",
+      "platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "torch": "2.15.0",
+      "torch_threads": 8,
+      "architecture": {
+        "name": "gru-window-v1",
+        "hidden_size": 128,
+        "num_layers": 2,
+        "dropout": 0.0,
+        "input_layout": "normalized_values_then_masks"
+      },
+      "steps": 30,
+      "input_features": 298,
+      "input_kind": "synthetic_finite_ready_windows",
+      "accuracy_measured": false,
+      "vision_capture_latency_measured": false,
+      "timing": "synchronized forward/softmax/device-to-host and total encoding+inference wall time",
+      "results": [
+        {
+          "batch_size": 1,
+          "iterations": 50,
+          "forward_ms": {
+            "median": 0.8342915680259466,
+            "p95": 1.0226659942418337
+          },
+          "inference_ms": {
+            "median": 1.2543125776574016,
+            "p95": 1.4391671866178513
+          }
+        },
+        {
+          "batch_size": 16,
+          "iterations": 50,
+          "forward_ms": {
+            "median": 2.8059164760634303,
+            "p95": 2.970250090584159
+          },
+          "inference_ms": {
+            "median": 9.278270415961742,
+            "p95": 9.641875047236681
+          }
+        },
+        {
+          "batch_size": 64,
+          "iterations": 50,
+          "forward_ms": {
+            "median": 9.844791959039867,
+            "p95": 10.658832965418696
+          },
+          "inference_ms": {
+            "median": 35.65716650336981,
+            "p95": 36.68387490324676
+          }
+        }
+      ]
+    },
+    "mps": {
+      "model_version": "untrained-benchmark-only-v1",
+      "artifact_purpose": "test_fixture",
+      "weights_sha256": "ffa93b2aa4015d3d2d2ab0c78299cd34f3b174c428af23916d6956b33ab600ac",
+      "device": "mps",
+      "platform": "macOS-26.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "torch": "2.15.0",
+      "torch_threads": 8,
+      "architecture": {
+        "name": "gru-window-v1",
+        "hidden_size": 128,
+        "num_layers": 2,
+        "dropout": 0.0,
+        "input_layout": "normalized_values_then_masks"
+      },
+      "steps": 30,
+      "input_features": 298,
+      "input_kind": "synthetic_finite_ready_windows",
+      "accuracy_measured": false,
+      "vision_capture_latency_measured": false,
+      "timing": "synchronized forward/softmax/device-to-host and total encoding+inference wall time",
+      "results": [
+        {
+          "batch_size": 1,
+          "iterations": 50,
+          "forward_ms": {
+            "median": 4.566333955153823,
+            "p95": 5.617292132228613
+          },
+          "inference_ms": {
+            "median": 5.301270401105285,
+            "p95": 6.357499863952398
+          }
+        },
+        {
+          "batch_size": 16,
+          "iterations": 50,
+          "forward_ms": {
+            "median": 7.979750051163137,
+            "p95": 10.89729112572968
+          },
+          "inference_ms": {
+            "median": 15.130896004848182,
+            "p95": 18.19799980148673
+          }
+        },
+        {
+          "batch_size": 64,
+          "iterations": 50,
+          "forward_ms": {
+            "median": 12.51114602200687,
+            "p95": 15.542374923825264
+          },
+          "inference_ms": {
+            "median": 38.89731247909367,
+            "p95": 42.08729206584394
+          }
+        }
+      ]
+    }
+  }
+}
