@@ -179,3 +179,29 @@ Forecast cards on screen and persistent alerts are separate:
 default and then omitted; enabling it also enables forecasting and features. Client
 checks mirror `src/backend/alert_models.py`. Alert actions are a backend setting; the
 pickup/handover display filter only hides results on screen.
+
+## Forecast log and evidence review (DIP-62)
+
+"Alert log" in the header opens `#/alerts`, the DIP-60 history. Full behaviour, routes and
+limits: [docs/action-anticipation/dip-62.md](../docs/action-anticipation/dip-62.md).
+
+- **Log:** all contract filters (`source_kind`, `run_id`, `source_id`, `action`,
+  `object_class`, `model_version`, `min_score`, `confirmation`, `clip_state`,
+  `since`/`until`) kept in the URL; time bounds are the first UTC issue time, entered in
+  the browser timezone and sent with an explicit offset; "Load more" follows
+  `next_cursor` with unchanged filters.
+- **Detail** (`#/alerts/<id>`): the immutable first forecast (issue time, observation
+  time/frame, score and threshold, model, data quality), context (count, peak score,
+  last observation), source and policy, review history.
+- **Clip:** 202 pending/encoding is re-checked every second (with "Stop waiting");
+  200/206 ready/partial opens the player at the forecast moment with a timeline marker,
+  before/after seconds and gaps; 409 disabled/failed/interrupted and 404 missing are
+  explained. File alerts link to `#/jobs/<run>?t=<seconds>`.
+- **Review:** PATCH with `expected_revision`; a 409 revision conflict reloads the alert,
+  keeps the draft and tells the user.
+- **Export:** JSON/CSV of the current filters, one page or all pages (cursor-following,
+  progress, cancel, 100-page limit).
+
+Code: `src/api/aa/alerts.ts`, `src/components/alerts/`. Without trained GRU weights the
+backend returns 503 for alert-enabled runs, so the log stays empty; the behaviour is
+covered by unit tests with fixtures that validate against `alert.schema.json`.
