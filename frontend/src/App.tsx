@@ -28,7 +28,16 @@ import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
 import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
-import { openAnnotation, openJob, openUpload, readLastJob, rememberLastJob, useRoute } from "./navigation";
+import LiveCameraView from "./components/live/LiveCameraView";
+import {
+  openAnnotation,
+  openJob,
+  openLiveCamera,
+  openUpload,
+  readLastJob,
+  rememberLastJob,
+  useRoute,
+} from "./navigation";
 import "./App.css";
 
 // laptop/backpack/suitcase: target objects of action anticipation (DIP-47, DIP-50).
@@ -63,7 +72,7 @@ function App() {
 
   // DIP-48: "#/jobs/<id>" opens a job; the hash survives page reloads.
   const route = useRoute();
-  const routeJobId = route.page === "upload" ? null : route.jobId;
+  const routeJobId = route.page === "job" || route.page === "annotate" ? route.jobId : null;
 
   useEffect(() => {
     if (routeJobId) rememberLastJob(routeJobId);
@@ -198,6 +207,7 @@ function App() {
       } else {
         const camera = await startCamera({ source_id: cameraSourceId, settings, device: visionDevice });
         setCameraId(camera.id);
+        openLiveCamera(camera.id);
       }
     } catch (err) {
       setError(describeForecastError(err, source));
@@ -253,6 +263,29 @@ function App() {
             key={route.jobId}
             jobId={route.jobId}
             onBack={() => openJob(route.jobId)}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-59: Live camera view of a started session
+  if (route.page === "camera") {
+    return (
+      <div className="app">
+        <header className="header">
+          <div className="logo">▣ MotionScope</div>
+          <span className="headerTag">
+            Live Camera · DIP-59
+          </span>
+        </header>
+
+        <main className="container wideContainer">
+          <LiveCameraView
+            key={route.cameraId}
+            cameraId={route.cameraId}
+            onBack={openUpload}
+            onOpenCamera={openLiveCamera}
           />
         </main>
       </div>
@@ -513,7 +546,12 @@ function App() {
         </form>
 
         {cameraId && (
-          <CameraSessionCard key={cameraId} cameraId={cameraId} onClose={() => setCameraId(null)} />
+          <CameraSessionCard
+            key={cameraId}
+            cameraId={cameraId}
+            onClose={() => setCameraId(null)}
+            onOpenLive={() => openLiveCamera(cameraId)}
+          />
         )}
 
         {error && (
