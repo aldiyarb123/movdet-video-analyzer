@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 DEFAULT_CLASSES = ["person", "car", "bicycle", "motorcycle", "bus", "truck"]
 
@@ -18,6 +18,21 @@ class MotionSettings(BaseModel):
     window_frames: int = Field(15, ge=1, le=1_000)
 
 
+class FeatureSettings(BaseModel):
+    """DIP-52: opt-in pose/features; all histories have explicit memory limits."""
+
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = False
+    pose_model: Literal["yolo11n-pose.pt"] = "yolo11n-pose.pt"
+    pose_confidence: float = Field(0.25, gt=0, le=1, allow_inf_nan=False)
+    keypoint_confidence: float = Field(0.5, gt=0, le=1, allow_inf_nan=False)
+    sample_hz: float = Field(10.0, ge=1, le=30, allow_inf_nan=False)
+    history_s: float = Field(3.0, ge=1, le=10, allow_inf_nan=False)
+    max_gap_s: float = Field(0.5, gt=0, le=5, allow_inf_nan=False)
+    target_classes: list[Literal["laptop", "backpack", "suitcase"]] = Field(
+        default_factory=lambda: ["laptop", "backpack", "suitcase"], min_length=1, max_length=3)
+
+
 class AnalysisSettings(BaseModel):
     """FR-02: analysis settings. Omitted fields get defaults; out-of-range values are rejected."""
 
@@ -27,6 +42,16 @@ class AnalysisSettings(BaseModel):
     tracker: Literal["bytetrack", "botsort"] = "bytetrack"
     backend: Literal["yolo", "mog2"] = Field("yolo", description="yolo = main pipeline, mog2 = baseline B0")
     motion: MotionSettings = Field(default_factory=MotionSettings)
+    features: FeatureSettings = Field(default_factory=FeatureSettings)
+
+    @model_validator(mode="after")
+    def _feature_inputs(self):
+        if self.features.enabled:
+            if self.backend != "yolo":
+                raise ValueError("features require backend=yolo")
+            if "person" not in self.classes or not set(self.classes).intersection(self.features.target_classes):
+                raise ValueError("features require classes containing person and at least one target object")
+        return self
 
     @field_validator("classes")
     @classmethod

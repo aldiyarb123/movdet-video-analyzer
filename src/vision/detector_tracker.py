@@ -21,14 +21,21 @@ import argparse
 import json
 import time
 from collections import Counter
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Iterable, Sequence
+from typing import Any, Callable, Sequence
 
-import cv2
+if __name__ == "__main__" and not __package__:
+    import sys
 
-TRACKERS = {"bytetrack": "bytetrack.yaml", "botsort": "botsort.yaml"}
-DEFAULT_MODEL = "yolo11n.pt"
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.vision.frame_processing import (
+    DEFAULT_MODEL, TRACKERS, FrameObservation, VideoFrames, YoloFrameProcessor,
+    check_cancelled, class_ids,
+)
+from src.vision.interaction_features import FeatureFrame
 
 
 @dataclass
@@ -44,6 +51,13 @@ class TrackAccumulator:
 
     def __init__(self) -> None:
         self._tracks: dict[int, _Acc] = {}
+
+    def consume(self, observation: FrameObservation) -> None:
+        """Legacy report consumer; unresolved IDs remain in the live observation only."""
+        tracked = [d for d in observation.detections if d.track_id is not None]
+        self.add(observation.frame_id, [d.track_id for d in tracked],
+                 [d.box_xyxy for d in tracked], [d.class_name for d in tracked],
+                 [d.confidence for d in tracked])
 
     def add(self, frame_idx: int, ids: Sequence[int], xyxy: Sequence[Sequence[float]],
             class_names: Sequence[str], confidences: Sequence[float]) -> None:
@@ -68,22 +82,11 @@ class TrackAccumulator:
                 "first_frame": acc.frames[0],
                 "last_frame": acc.frames[-1],
                 "n_detections": len(acc.frames),
-                "frames": acc.frames,
-                "boxes": acc.boxes,
-                "confidences": acc.confidences,
+                "frames": list(acc.frames),
+                "boxes": [list(box) for box in acc.boxes],
+                "confidences": list(acc.confidences),
             })
         return out
-
-
-def class_ids(names: dict[int, str], wanted: Iterable[str] | None) -> list[int] | None:
-    """Map class names (e.g. "person") to model class indices; unknown names raise ValueError."""
-    if not wanted:
-        return None
-    lookup = {v.lower(): k for k, v in names.items()}
-    unknown = [w for w in wanted if w.lower() not in lookup]
-    if unknown:
-        raise ValueError(f"Unknown classes for this model: {', '.join(unknown)}")
-    return sorted({lookup[w.lower()] for w in wanted})
 
 
 def track_video(
@@ -96,52 +99,77 @@ def track_video(
     device: str | None = None,
     progress: Callable[[float], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    *,
+    on_observation: Callable[[FrameObservation], None] | None = None,
+    source_id: str | None = None,
+    on_features: Callable[[FeatureFrame], None] | None = None,
+    feature_settings: dict | None = None,
 ) -> dict[str, Any]:
-    """Detect and track objects in a video file. Tracks shorter than `min_detections` are dropped."""
-    from ultralytics import YOLO  # imported here so the rest of the project works without ML deps
+    """Adapt sequential observations to the existing whole-video report.
 
+    on_observation runs synchronously before reading the next frame. It sees all
+    current detections, including stationary/short/unassociated ones. Only the
+    report consumer applies min_detections; motion filtering happens later.
+    """
     if tracker not in TRACKERS:
         raise ValueError(f"tracker must be one of {sorted(TRACKERS)}")
-    cap = cv2.VideoCapture(str(video_path))
-    if not cap.isOpened():
-        raise ValueError(f"Cannot open video: {video_path}")
-    fps = cap.get(cv2.CAP_PROP_FPS) or 0.0
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
-    cap.release()
-
-    yolo = YOLO(model)
-    ids_filter = class_ids(yolo.names, classes)
+    if min_detections < 1:
+        raise ValueError("min_detections must be >= 1")
+    check_cancelled(should_stop)
     acc = TrackAccumulator()
-    frame_idx = width = height = 0
+    frame_count = width = height = 0
     started = time.perf_counter()
-    results = yolo.track(
-        source=str(video_path), stream=True, persist=True, tracker=TRACKERS[tracker],
-        conf=confidence, classes=ids_filter, device=device, verbose=False,
-    )
-    for r in results:
-        if should_stop is not None and should_stop():
-            break
-        height, width = r.orig_shape
-        b = r.boxes
-        if b is not None and b.id is not None and len(b):
-            acc.add(frame_idx, b.id.int().tolist(), b.xyxy.tolist(),
-                    [r.names[int(c)] for c in b.cls.tolist()], b.conf.tolist())
-        frame_idx += 1
-        if progress is not None and total and frame_idx % 10 == 0:
-            progress(min(frame_idx / total, 1.0))
+    with VideoFrames(video_path) as frames:
+        frame = frames.read()
+        if frame is None:
+            check_cancelled(should_stop)
+            raise ValueError(f"No frames could be decoded from: {video_path}")
+        check_cancelled(should_stop)
+        feature_processor = None
+        if on_features is not None:
+            from src.vision.pose_features import PoseFeatureProcessor, feature_options
+
+            config, _, _ = feature_options(feature_settings)
+            selected = {c.lower() for c in classes} if classes is not None else None
+            if selected is not None and ("person" not in selected or not selected.intersection(config.target_classes)):
+                raise ValueError("Features require person and at least one selected target class")
+            feature_processor = PoseFeatureProcessor(feature_settings, device)
+        processor = YoloFrameProcessor(source_id if source_id is not None else str(video_path),
+                                       model, tracker, confidence, classes, device)
+        while frame is not None:
+            check_cancelled(should_stop)
+            observation = processor.process(frame.image, frame_id=frame.frame_id,
+                                            timestamp_s=frame.timestamp_s,
+                                            timestamp_source=frame.timestamp_source)
+            check_cancelled(should_stop)
+            acc.consume(observation)
+            if on_observation is not None:
+                on_observation(observation)
+            check_cancelled(should_stop)
+            if feature_processor is not None:
+                features = feature_processor.process(frame.image, observation)
+                check_cancelled(should_stop)
+                if features is not None:
+                    on_features(features)
+            frame_count += 1
+            width, height = observation.width, observation.height
+            if progress is not None and frames.total and frame_count % 10 == 0:
+                progress(min(frame_count / frames.total, 0.99))
+            check_cancelled(should_stop)
+            frame = frames.read()
+        fps = frames.fps
     elapsed = time.perf_counter() - started
-    if frame_idx == 0:
-        raise ValueError(f"No frames could be decoded from: {video_path}")
+    check_cancelled(should_stop)
     if progress is not None:
         progress(1.0)
     return {
         "video": str(video_path),
         "method": f"yolo+{tracker}",
         "fps": fps,
-        "frames": frame_idx,
+        "frames": frame_count,
         "width": int(width),
         "height": int(height),
-        "processing_fps": round(frame_idx / elapsed, 2) if elapsed else None,
+        "processing_fps": round(frame_count / elapsed, 2) if elapsed else None,
         "params": {"model": Path(model).name, "tracker": tracker, "confidence": confidence,
                    "classes": list(classes) if classes else None, "min_detections": min_detections},
         "tracks": acc.tracks(min_detections),
@@ -169,6 +197,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("video")
     ap.add_argument("--out", default="out/tracks.json")
     ap.add_argument("--summary", default=None, help="also write a short summary JSON here")
+    ap.add_argument("--observations", default=None, help="write causal per-frame observations as JSONL")
+    ap.add_argument("--features-out", default=None, help="write pose/interaction feature cache as JSONL (DIP-52)")
+    ap.add_argument("--pose-model", default="yolo11n-pose.pt")
+    ap.add_argument("--feature-hz", type=float, default=10.0)
+    ap.add_argument("--history-seconds", type=float, default=3.0)
+    ap.add_argument("--source-id", default=None, help="stable source/session ID shared by offline and online runs")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--tracker", choices=sorted(TRACKERS), default="bytetrack")
     ap.add_argument("--confidence", type=float, default=0.35)
@@ -176,7 +210,24 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--device", default=None, help="e.g. cpu, 0, mps")
     args = ap.parse_args(argv)
 
-    result = track_video(args.video, args.model, args.tracker, args.confidence, args.classes, device=args.device)
+    with ExitStack() as stack:
+        on_observation = None
+        on_features = None
+        feature_settings = {"pose_model": args.pose_model, "sample_hz": args.feature_hz,
+                            "history_s": args.history_seconds}
+        if args.features_out:
+            from src.vision.pose_features import FeatureJSONLWriter
+
+            writer = stack.enter_context(FeatureJSONLWriter(args.features_out, feature_settings, args.device))
+            on_features = writer.write
+        if args.observations:
+            path = Path(args.observations)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            sink = stack.enter_context(path.open("w", encoding="utf-8"))
+            on_observation = lambda obs: sink.write(json.dumps(obs.to_dict(), ensure_ascii=False) + "\n")
+        result = track_video(args.video, args.model, args.tracker, args.confidence, args.classes,
+                             device=args.device, on_observation=on_observation, source_id=args.source_id,
+                             on_features=on_features, feature_settings=feature_settings)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2))

@@ -15,12 +15,15 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, Callable
 
 from src.reporting.export import TrackReport, export_csv_report, export_json_report
 from src.vision.extractor import extract
+from src.vision.frame_processing import FrameObservation, check_cancelled
 from src.vision.motion_filter import classify_tracks
+from src.vision.interaction_features import FeatureFrame, SCHEMA_VERSION
 
 DETECT_SHARE = 0.8  # share of the progress bar used by detection + tracking
 
@@ -31,9 +34,12 @@ def _scaled(progress: Callable[[float], None] | None, lo: float, hi: float):
     return lambda p: progress(lo + (hi - lo) * p)
 
 
-def detect_and_track(video: Path, settings: dict, progress=None, should_stop=None) -> dict[str, Any]:
+def detect_and_track(video: Path, settings: dict, progress=None, should_stop=None,
+                     on_observation=None, on_features=None) -> dict[str, Any]:
     backend = settings.get("backend", "yolo")
     if backend == "mog2":
+        if on_observation is not None or on_features is not None:
+            raise ValueError("Causal object observations require backend=yolo; MOG2 is the motion baseline.")
         from src.vision.baseline_mog2 import run
 
         kwargs = {"progress": progress, "should_stop": should_stop}
@@ -48,7 +54,9 @@ def detect_and_track(video: Path, settings: dict, progress=None, should_stop=Non
         return track_video(
             video, model=settings.get("model", "yolo11n.pt"), tracker=settings.get("tracker", "bytetrack"),
             confidence=settings.get("confidence", 0.35), classes=settings.get("classes"),
-            progress=progress, should_stop=should_stop,
+            progress=progress, should_stop=should_stop, on_observation=on_observation,
+            device=settings.get("device"),
+            on_features=on_features, feature_settings=settings.get("features"),
         )
     raise ValueError(f"Unknown backend: {backend}")
 
@@ -60,6 +68,9 @@ def run_pipeline(
     progress: Callable[[float], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
     job_id: str | None = None,
+    *,
+    on_observation: Callable[[FrameObservation], None] | None = None,
+    on_features: Callable[[FeatureFrame], None] | None = None,
 ) -> dict[str, Any]:
     video, out_dir = Path(video), Path(out_dir)
     settings = settings or {}
@@ -67,9 +78,24 @@ def run_pipeline(
     extraction = settings.get("extraction", {})
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    result = detect_and_track(video, settings, _scaled(progress, 0.0, DETECT_SHARE), should_stop)
-    if should_stop is not None and should_stop():
-        return result
+    check_cancelled(should_stop)
+    feature_settings = settings.get("features", {})
+    with ExitStack() as stack:
+        feature_callback = on_features
+        if feature_settings.get("enabled", False):
+            from src.vision.pose_features import FeatureJSONLWriter
+
+            writer = stack.enter_context(FeatureJSONLWriter(out_dir / "features.jsonl", feature_settings,
+                                                          settings.get("device")))
+
+            def feature_callback(frame):
+                writer.write(frame)
+                if on_features is not None:
+                    on_features(frame)
+
+        result = detect_and_track(video, settings, _scaled(progress, 0.0, DETECT_SHARE), should_stop,
+                                  on_observation=on_observation, on_features=feature_callback)
+    check_cancelled(should_stop)
     tracks = classify_tracks(result["tracks"], motion.get("min_displacement_px", 25.0), motion.get("window_frames", 15))
     tracks = extract(
         video, tracks, out_dir,
@@ -79,7 +105,10 @@ def run_pipeline(
         save_clips=extraction.get("save_clips", True),
         progress=_scaled(progress, DETECT_SHARE, 1.0), should_stop=should_stop,
     )
+    check_cancelled(should_stop)
     result = {**result, "tracks": tracks, "settings": settings}
+    if feature_settings.get("enabled", False):
+        result["features"] = {"schema_version": SCHEMA_VERSION, "path": "features.jsonl"}
 
     job_id = job_id or out_dir.parent.name or "job"
     fps = result.get("fps") or 1.0
