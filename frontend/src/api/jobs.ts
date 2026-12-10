@@ -1,5 +1,9 @@
 // API client for analysis jobs. Types mirror src/backend/schemas.py
-// (docs/api/openapi.json); screens use only this module to talk to the backend.
+// (docs/api/openapi.json); screens use only the src/api modules to talk to the backend.
+
+import { API_BASE_URL, ApiError, isRecord, readJson, request } from "./http";
+
+export { ApiError, type ApiErrorKind } from "./http";
 
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 
@@ -14,13 +18,47 @@ export interface MotionSettings {
   window_frames: number;
 }
 
+export type TargetClass = "laptop" | "backpack" | "suitcase";
+export type InferenceDevice = "cpu" | "mps" | "cuda:0";
+export type HorizonS = 0.5 | 1 | 2;
+
+/** DIP-52 pose/interaction features (opt-in). */
+export interface FeatureSettings {
+  enabled: boolean;
+  pose_model: "yolo11n-pose.pt";
+  pose_confidence: number;
+  keypoint_confidence: number;
+  sample_hz: number;
+  history_s: number;
+  max_gap_s: number;
+  target_classes: TargetClass[];
+}
+
+/** DIP-58 GRU anticipation (opt-in; requires features). */
+export interface AnticipationSettings {
+  enabled: boolean;
+  model_id: string;
+  device: InferenceDevice;
+  /** Unique subset of 0.5, 1 and 2 seconds. */
+  horizons_s: HorizonS[];
+}
+
+/** Settings as stored with a job. features/anticipation are absent on a backend without DIP-52/58. */
 export interface AnalysisSettings {
   classes: string[];
   confidence: number;
   tracker: "bytetrack" | "botsort";
   backend?: "yolo" | "mog2";
   motion: MotionSettings;
+  features?: FeatureSettings;
+  anticipation?: AnticipationSettings;
 }
+
+/** Settings sent with a new job or camera; omitted fields get backend defaults. */
+export type AnalysisSettingsInput = Omit<AnalysisSettings, "features" | "anticipation"> & {
+  features?: Partial<FeatureSettings>;
+  anticipation?: Partial<AnticipationSettings>;
+};
 
 export interface JobSummary {
   frames: number;
@@ -70,64 +108,9 @@ export interface Health {
   processor: string;
 }
 
-export type ApiErrorKind = "network" | "http" | "invalid_response";
-
-/** Error raised by every function of this module. */
-export class ApiError extends Error {
-  readonly kind: ApiErrorKind;
-  readonly status: number | null;
-
-  constructor(kind: ApiErrorKind, message: string, status: number | null = null) {
-    super(message);
-    this.name = "ApiError";
-    this.kind = kind;
-    this.status = status;
-  }
-}
-
-const API_BASE_URL = "/api";
 const POLL_INTERVAL_MS = 1000;
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, init);
-  } catch {
-    throw new ApiError(
-      "network",
-      "Cannot connect to the API server. Check that the backend is running."
-    );
-  }
-
-  if (!response.ok) {
-    let message = `Request failed (HTTP ${response.status}).`;
-    try {
-      const data: unknown = await response.json();
-      if (typeof data === "object" && data !== null && "detail" in data) {
-        const detail = (data as { detail: unknown }).detail;
-        if (typeof detail === "string") message = detail;
-      }
-    } catch {
-      // Keep the HTTP status message if the body is not JSON.
-    }
-    throw new ApiError("http", message, response.status);
-  }
-  return response;
-}
-
-async function readJson(response: Response): Promise<unknown> {
-  try {
-    return await response.json();
-  } catch {
-    throw new ApiError("invalid_response", "API returned a response that is not JSON.");
-  }
-}
-
 const STATUSES: readonly string[] = ["queued", "running", "done", "failed", "cancelled"];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
 
 function asJob(data: unknown): Job {
   if (
@@ -156,7 +139,7 @@ function asTracks(data: unknown): TracksResponse {
   return data as unknown as TracksResponse;
 }
 
-export async function createJob(video: File, settings: AnalysisSettings): Promise<Job> {
+export async function createJob(video: File, settings: AnalysisSettingsInput): Promise<Job> {
   const formData = new FormData();
   formData.append("video", video);
   formData.append("settings", JSON.stringify(settings));
