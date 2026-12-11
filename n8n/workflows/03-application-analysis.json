@@ -1,0 +1,463 @@
+{
+  "id": "MScApplication",
+  "name": "MotionScope — Application analysis (actual local video)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "208efe13-fda4-5224-a70e-458ea119771a",
+      "name": "Analyze video manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "8b7bceb5-1dcd-5b60-b8f4-3b83f0bfcf70",
+      "name": "Application configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "72488c13-4b56-5647-b32b-c50d77a80a3b",
+              "name": "api_url",
+              "value": "http://127.0.0.1:8768",
+              "type": "string"
+            },
+            {
+              "id": "3d0b96f3-3f60-5c98-8516-53938d768879",
+              "name": "video_path",
+              "value": "__LOCAL_VIDEO_PATH__",
+              "type": "string"
+            },
+            {
+              "id": "e82e59c9-bb95-59a3-8cb3-b836e17fa760",
+              "name": "started_at_ms",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            },
+            {
+              "id": "69beb13a-f28a-550c-8577-709d65e24822",
+              "name": "poll_timeout_ms",
+              "value": 900000,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "487749ca-9a4a-51f4-9706-72e33baf7338",
+      "name": "Read actual local video",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $('Application configuration').first().json.video_path }}",
+        "options": {
+          "dataPropertyName": "video"
+        }
+      }
+    },
+    {
+      "id": "1d8dc92a-8e3b-5634-b3e3-26478985ea07",
+      "name": "Upload video and create analysis job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Application configuration').first().json.api_url + '/api/jobs' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "video",
+              "inputDataFieldName": "video"
+            },
+            {
+              "parameterType": "formData",
+              "name": "settings",
+              "value": "{\"classes\":[\"person\",\"bus\"],\"backend\":\"yolo\",\"tracker\":\"bytetrack\",\"features\":{\"enabled\":false},\"anticipation\":{\"enabled\":false},\"alerts\":{\"enabled\":false}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "874de233-dc93-5478-ba65-f104cef10940",
+      "name": "Wait for analysis 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "9df93253-2cbf-5ff0-b793-0ad86dc9c45d"
+    },
+    {
+      "id": "21c3dd19-183d-5fdf-b0f4-3037a7ce7b0c",
+      "name": "Read analysis status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Application configuration').first().json.api_url + '/api/jobs/' + $('Upload video and create analysis job').first().json.id }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "252c589a-4d17-559c-8b19-69ba7ab05775",
+      "name": "Analysis done?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6f8a324f-951b-5eb1-a0a4-55fdac8c0f6b",
+              "leftValue": "={{ $json.status === 'done' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8472d4da-c898-5d36-a0d5-93f7c37fd028",
+      "name": "Analysis active within 15m?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ebcd3458-3f78-5ae0-9f3c-6ce0a93cf005",
+              "leftValue": "={{ ['queued', 'running'].includes($json.status) && Date.now() - $('Application configuration').first().json.started_at_ms < $('Application configuration').first().json.poll_timeout_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9cac9e99-92ec-5f42-a999-668c472be03c",
+      "name": "Stop analysis with reason",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        540
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'Analysis stopped: ' + ($json.status || 'invalid response') + '; ' + ($json.error || 'Polling exceeded 15 minutes or returned an unexpected status.') }}"
+      }
+    },
+    {
+      "id": "c138803b-5b05-5845-8bad-0f84938d7efc",
+      "name": "Read actual track results",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1540,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Application configuration').first().json.api_url + '/api/jobs/' + $('Upload video and create analysis job').first().json.id + '/tracks' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "032eedf0-21e3-5ea0-b950-7db826ccbb96",
+      "name": "Read alerts for this file job",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Application configuration').first().json.api_url + '/api/alerts' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "source_kind",
+              "value": "file"
+            },
+            {
+              "name": "run_id",
+              "value": "={{ $('Upload video and create analysis job').first().json.id }}"
+            },
+            {
+              "name": "limit",
+              "value": "100"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c9634d86-1763-5098-9bce-e5253dd0ba36",
+      "name": "Actual application inputs and results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -30
+      ],
+      "parameters": {
+        "content": "## APPLICATION — actual uploaded video\n**Owner:** MotionScope application API running with the actual pipeline processor.\n\nSet `video_path` to one video under the runtime's allowed input directory. Read/Write Files reads those bytes; HTTP Request uploads them as multipart field `video`. Missing files stop execution.\n\nSettings: person and bus detection, YOLO + ByteTrack. Forecasts, feature extraction and alerts are disabled. The final nodes retain actual track results and query alert history for this job; an empty alert page is expected. No frames, detections or alerts are fabricated.",
+        "width": 900,
+        "height": 280,
+        "color": 4
+      }
+    },
+    {
+      "id": "05580ef1-66bc-50a4-a5a6-866d29bdf880",
+      "name": "Bounded analysis polling",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        -30
+      ],
+      "parameters": {
+        "content": "## Inspect the saved execution\nPoll queued/running jobs every second, for at most 15 minutes. Failure, cancellation or timeout stops with the API reason. Open **Read actual track results** to inspect tracks and **Read alerts for this file job** for the matching history page. All HTTP requests use loopback and a 30-second request timeout.",
+        "width": 1080,
+        "height": 250,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Analyze video manually": {
+      "main": [
+        [
+          {
+            "node": "Application configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Application configuration": {
+      "main": [
+        [
+          {
+            "node": "Read actual local video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read actual local video": {
+      "main": [
+        [
+          {
+            "node": "Upload video and create analysis job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload video and create analysis job": {
+      "main": [
+        [
+          {
+            "node": "Wait for analysis 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for analysis 1s": {
+      "main": [
+        [
+          {
+            "node": "Read analysis status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read analysis status": {
+      "main": [
+        [
+          {
+            "node": "Analysis done?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis done?": {
+      "main": [
+        [
+          {
+            "node": "Read actual track results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analysis active within 15m?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis active within 15m?": {
+      "main": [
+        [
+          {
+            "node": "Wait for analysis 1s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop analysis with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read actual track results": {
+      "main": [
+        [
+          {
+            "node": "Read alerts for this file job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "executionTimeout": 4800
+  },
+  "pinData": {},
+  "tags": [],
+  "versionId": "b5a97180-7556-5bf6-bbd8-620bf9a4143d"
+}
