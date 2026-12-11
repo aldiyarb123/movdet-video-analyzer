@@ -30,6 +30,8 @@ interface TrackOverlayPlayerProps {
   keyboardShortcuts?: boolean;
   /** DIP-61: forecast highlights by frame_id and track ID, shown only on the issuing frame. */
   forecastHighlights?: ReadonlyMap<number, ReadonlyMap<number, Highlight>>;
+  /** DIP-62: seek once to this frame when the video is ready (e.g. a forecast moment). */
+  startFrame?: number | null;
 }
 
 const HIGHLIGHT_COLORS = { pickup: "#f97316", handover: "#e11d48" } as const;
@@ -62,6 +64,7 @@ export default function TrackOverlayPlayer({
   onVideoError,
   keyboardShortcuts = false,
   forecastHighlights,
+  startFrame = null,
 }: TrackOverlayPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -225,12 +228,13 @@ export default function TrackOverlayPlayer({
           disablePictureInPicture
           playsInline
           preload="auto"
-          onLoadedMetadata={(event) =>
+          onLoadedMetadata={(event) => {
             setVideoSize({
               width: event.currentTarget.videoWidth,
               height: event.currentTarget.videoHeight,
-            })
-          }
+            });
+            if (startFrame !== null) seekToFrame(startFrame);
+          }}
           onError={onVideoError}
         />
         <canvas ref={canvasRef} className="overlayCanvas" />

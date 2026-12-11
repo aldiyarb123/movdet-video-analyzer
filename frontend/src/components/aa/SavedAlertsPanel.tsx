@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { listAlerts, type AlertFilters, type AlertResource } from "../../api/aa/alerts";
 import { describeScore } from "../../api/aa/forecasts";
+import { openAlert } from "../../navigation";
 import { expectationText, utcTime } from "./forecastHighlights";
 
 interface SavedAlertsPanelProps {
@@ -85,7 +86,10 @@ export default function SavedAlertsPanel({ filters, enabled, onSeek }: SavedAler
                 {" "}
                 · peak {alert.peak_score.toFixed(2)} ×{alert.forecast_count} (context) · review {alert.confirmation.status} · clip{" "}
                 {alert.clip.state}
-              </span>
+              </span>{" "}
+              <button type="button" className="linkButton" onClick={() => openAlert(alert.id)}>
+                Open alert →
+              </button>
             </li>
           );
         })}
