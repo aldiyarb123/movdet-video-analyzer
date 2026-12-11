@@ -1,0 +1,1800 @@
+{
+  "id": "MScLabReal",
+  "name": "MotionScope — Real training (requires real dataset)",
+  "active": false,
+  "nodes": [
+    {
+      "id": "1e2599ba-45de-55c8-8721-34e34a92b798",
+      "name": "Run training manually",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "327bc896-d42b-54dc-b4b9-a288d9303587",
+      "name": "Training configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0bec7c8e-6752-54aa-91fa-9f5eb40864e3",
+              "name": "bridge_url",
+              "value": "http://127.0.0.1:8770",
+              "type": "string"
+            },
+            {
+              "id": "51830469-d744-57ac-9902-83326b3132c9",
+              "name": "profile",
+              "value": "real",
+              "type": "string"
+            },
+            {
+              "id": "d71a75eb-9e29-5420-b54d-ce6ae4055a17",
+              "name": "poll_timeout_ms",
+              "value": 900000,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "d1b43ad0-7b9d-5fdd-9b09-d20f6fafe799",
+      "name": "Create training run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ { profile: $('Training configuration').first().json.profile, requested_by: 'n8n workflow', workflow_id: String($workflow.id), workflow_execution_id: String($execution.id) } }}"
+      }
+    },
+    {
+      "id": "b7bed70d-0620-5b35-9469-504f7aefdd42",
+      "name": "Training scope and review",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -80
+      ],
+      "parameters": {
+        "content": "## REAL TRAINING — real dataset required\nOwner: local training bridge. Configure the real dataset manifest in the bridge's real profile. Missing or invalid real inputs block validation; this workflow never substitutes synthetic fixtures. Training metrics use validation data only. Final-test evaluation and deployment require a separate review.\n\nManual execution only. Every stage is visible. HTTP calls stay on loopback; no provider tokens or credentials. Stage logs, commands and outputs appear in each HTTP result and remain in saved n8n executions. Polls wait one second and stop on a terminal status or after 15 minutes per stage. Run creation reports the workflow and execution IDs to the bridge journal; this context is not authenticated identity. The final journal node reads local integrity verification and recorded events.",
+        "width": 700,
+        "height": 320,
+        "color": 3
+      }
+    },
+    {
+      "id": "80f9533a-0304-56e2-af50-75d774fe865a",
+      "name": "1 Validate dataset — contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        10
+      ],
+      "parameters": {
+        "content": "## 1 Validate dataset\n**Owner:** local training bridge\n\n**Input:** Dataset manifest and labels\n\n**Output:** Dataset validation report; real inputs must exist",
+        "width": 1240,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "07d6a535-f6d7-5be6-b52a-5c462049b8b7",
+      "name": "1 Validate dataset — start",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/validate_dataset' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "7be821bf-3589-5a6d-9d93-4e4f374b1eb7",
+      "name": "1 Validate dataset — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        830,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fd147454-0d62-5cde-84db-760cacb0d845",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a09708c7-d620-543b-9a1f-868c112e1288",
+      "name": "1 Validate dataset — poll clock",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        940,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9894f75a-b974-5356-9b71-b482c5f6a0ec",
+              "name": "started_at_ms",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "3527b7c2-b1bf-59de-9122-32ee249b3d38",
+      "name": "1 Validate dataset — wait 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1160,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "f25a4f92-2265-546e-b264-0c4432c3a389"
+    },
+    {
+      "id": "9461e1ba-ad45-520f-acff-8fbd3e47bd0c",
+      "name": "1 Validate dataset — status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1380,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/validate_dataset' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "1b52181f-cc3f-5046-bf35-6e13baac52c5",
+      "name": "1 Validate dataset — completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4d586562-8b40-5542-b369-5d7da6f154e5",
+              "leftValue": "={{ $json.status === 'completed' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "914317cd-8f25-5faa-9e10-17366b9d3859",
+      "name": "1 Validate dataset — active within 15m?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "042c810b-6d88-5e74-9ef0-7e44d754cd7a",
+              "leftValue": "={{ ['pending', 'queued', 'running'].includes($json.status) && Date.now() - $('1 Validate dataset — poll clock').first().json.started_at_ms < $('Training configuration').first().json.poll_timeout_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0eb1e0b-afad-5960-b45d-052e564b3094",
+      "name": "1 Validate dataset — stop with reason",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1820,
+        540
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'Run ' + $('Create training run').first().json.id + ': validate_dataset stopped: ' + ($json.status || 'invalid bridge response') + '; ' + ($json.reason || $json.error || $json.detail || 'Polling exceeded 15 minutes or the stage returned an unexpected status. Inspect the saved stage status and logs.') + '; audit journal: ' + $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/journal' }}"
+      }
+    },
+    {
+      "id": "409f6fde-63ec-5375-bde8-d284f26b88e6",
+      "name": "2 Build feature cache — contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        10
+      ],
+      "parameters": {
+        "content": "## 2 Build feature cache\n**Owner:** local training bridge\n\n**Input:** Validated manifest and splits\n\n**Output:** Feature cache and provenance, built by the project CLI",
+        "width": 1240,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "49f43049-687b-5bf3-bc47-e10238ab99d4",
+      "name": "2 Build feature cache — start",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2100,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/build_cache' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "b9d895fe-572a-561e-a4f7-657021f5ed39",
+      "name": "2 Build feature cache — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2210,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0434f9a1-768a-55bb-8ee3-e7f72d92e340",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ae8afa8b-294f-5544-9594-a62b341ac6fd",
+      "name": "2 Build feature cache — poll clock",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "93310640-1336-55f0-a963-5330696079a3",
+              "name": "started_at_ms",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "c0200d96-190b-5d5a-a288-d1bf52c5d30f",
+      "name": "2 Build feature cache — wait 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2540,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "c36ea338-d638-5514-a013-18eaf652c159"
+    },
+    {
+      "id": "9fee7a53-dcfb-52bb-be16-448e6db67a78",
+      "name": "2 Build feature cache — status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2760,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/build_cache' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "0437c4e3-e4d7-5b82-b9a3-7d329d031598",
+      "name": "2 Build feature cache — completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2980,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "282380cd-8f05-545f-8ead-0b7b8acbb35d",
+              "leftValue": "={{ $json.status === 'completed' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c8c78b53-0c90-5fbc-b4e2-c89e6eb5669d",
+      "name": "2 Build feature cache — active within 15m?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2980,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cc01f831-ec95-5256-a5ed-6d3f5c0e3115",
+              "leftValue": "={{ ['pending', 'queued', 'running'].includes($json.status) && Date.now() - $('2 Build feature cache — poll clock').first().json.started_at_ms < $('Training configuration').first().json.poll_timeout_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c5051106-0cb2-581b-a5d6-a7dced3041d5",
+      "name": "2 Build feature cache — stop with reason",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        3200,
+        540
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'Run ' + $('Create training run').first().json.id + ': build_cache stopped: ' + ($json.status || 'invalid bridge response') + '; ' + ($json.reason || $json.error || $json.detail || 'Polling exceeded 15 minutes or the stage returned an unexpected status. Inspect the saved stage status and logs.') + '; audit journal: ' + $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/journal' }}"
+      }
+    },
+    {
+      "id": "99ff32ab-32e6-5dae-b50d-be8aa91ef32c",
+      "name": "3 Benchmark baselines — contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3460,
+        10
+      ],
+      "parameters": {
+        "content": "## 3 Benchmark baselines\n**Owner:** local training bridge\n\n**Input:** Feature cache; train and validation splits\n\n**Output:** Baseline metrics on validation data",
+        "width": 1240,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "9bbc2e51-eb7a-5cc5-ab10-94adf6add933",
+      "name": "3 Benchmark baselines — start",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3480,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/benchmark' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "8f7ada95-48a4-5a23-b53f-bb643aa72b69",
+      "name": "3 Benchmark baselines — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3590,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2ae53097-44a9-5d05-b32a-18a4d2eaf3ca",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3815bbca-75de-5bed-af01-5ee53015c3bd",
+      "name": "3 Benchmark baselines — poll clock",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3700,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "376a86f7-c69d-54a8-9ae6-8abf2f18ec05",
+              "name": "started_at_ms",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "a05d98f8-5acf-5e20-8941-60edd9b99b15",
+      "name": "3 Benchmark baselines — wait 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3920,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "292ce6f4-36f9-5b82-a4a3-6384e1d551bd"
+    },
+    {
+      "id": "4e05cd2b-3275-5c3f-9cd8-c20c97f23e2b",
+      "name": "3 Benchmark baselines — status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4140,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/benchmark' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "44805c10-191b-592f-a3a9-f05e3601db71",
+      "name": "3 Benchmark baselines — completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4360,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "53683ee4-fceb-59d8-9bcc-777b39ad854d",
+              "leftValue": "={{ $json.status === 'completed' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb23abe7-5db7-5f9d-9a41-57da71123b43",
+      "name": "3 Benchmark baselines — active within 15m?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4360,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "deb62c2d-3540-5bd8-a898-2be63491deb4",
+              "leftValue": "={{ ['pending', 'queued', 'running'].includes($json.status) && Date.now() - $('3 Benchmark baselines — poll clock').first().json.started_at_ms < $('Training configuration').first().json.poll_timeout_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eec4719c-bb73-54c7-afc8-74c11bbcbaaa",
+      "name": "3 Benchmark baselines — stop with reason",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        4580,
+        540
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'Run ' + $('Create training run').first().json.id + ': benchmark stopped: ' + ($json.status || 'invalid bridge response') + '; ' + ($json.reason || $json.error || $json.detail || 'Polling exceeded 15 minutes or the stage returned an unexpected status. Inspect the saved stage status and logs.') + '; audit journal: ' + $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/journal' }}"
+      }
+    },
+    {
+      "id": "d9e85704-fe07-5a84-87ac-89c2cc8100ff",
+      "name": "4 Train GRU — contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4840,
+        10
+      ],
+      "parameters": {
+        "content": "## 4 Train GRU\n**Owner:** local training bridge\n\n**Input:** Feature cache and training configuration\n\n**Output:** Actual GRU checkpoint, training history and validation metrics",
+        "width": 1240,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "65e518a5-34a3-5724-b40c-16d12352758e",
+      "name": "4 Train GRU — start",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4860,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/train_gru' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "56730e8d-a625-5b5a-918c-b8ae37fbc2e0",
+      "name": "4 Train GRU — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4970,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "56ef9149-235b-5e70-8442-0ed5855ab6a2",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2047bb50-0a8a-5e12-b872-b7fb23ce2b73",
+      "name": "4 Train GRU — poll clock",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5080,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e2aa3281-9912-58cd-b11d-b6a4e690ac51",
+              "name": "started_at_ms",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "3fb4d6f5-ecbb-5638-8ffd-21fa224e32a7",
+      "name": "4 Train GRU — wait 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5300,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "d9ba56e7-60cf-5226-be53-998f0e444c56"
+    },
+    {
+      "id": "5eca9c06-c282-5f34-b035-c7eb384a1f4d",
+      "name": "4 Train GRU — status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5520,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/train_gru' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "b3d40cc3-c63c-59e1-b4f9-0a00499e0315",
+      "name": "4 Train GRU — completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5740,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3cbf70ff-5463-50dd-89cb-6e6d727c4097",
+              "leftValue": "={{ $json.status === 'completed' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cf61d015-0953-5a3d-9983-26e2d077cb78",
+      "name": "4 Train GRU — active within 15m?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5740,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1296899e-8982-507e-970d-4da47ea8de1d",
+              "leftValue": "={{ ['pending', 'queued', 'running'].includes($json.status) && Date.now() - $('4 Train GRU — poll clock').first().json.started_at_ms < $('Training configuration').first().json.poll_timeout_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "77087e24-f351-5cc8-adf1-b57fc6e65e7e",
+      "name": "4 Train GRU — stop with reason",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        5960,
+        540
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'Run ' + $('Create training run').first().json.id + ': train_gru stopped: ' + ($json.status || 'invalid bridge response') + '; ' + ($json.reason || $json.error || $json.detail || 'Polling exceeded 15 minutes or the stage returned an unexpected status. Inspect the saved stage status and logs.') + '; audit journal: ' + $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/journal' }}"
+      }
+    },
+    {
+      "id": "d6e30971-e63b-5abe-938a-5c0a9f62abc6",
+      "name": "5 Inspect results — contract",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        6220,
+        10
+      ],
+      "parameters": {
+        "content": "## 5 Inspect results\n**Owner:** local training bridge\n\n**Input:** Completed baseline and GRU artifacts\n\n**Output:** Review summary and artifact paths; no deployment",
+        "width": 1240,
+        "height": 200,
+        "color": 5
+      }
+    },
+    {
+      "id": "903b8a6e-4614-5d8c-81b2-e753d7628235",
+      "name": "5 Inspect results — start",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6240,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/inspect_results' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "f402222b-0ec3-5b3c-ac26-d7f407c3de01",
+      "name": "5 Inspect results — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6350,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "51aa53f2-f2d2-53a7-b66b-b6fcdfe9c43c",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c73eca8e-48a6-502f-9aeb-3de13c10c365",
+      "name": "5 Inspect results — poll clock",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        6460,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "64c82810-651f-5161-b503-7c602771d777",
+              "name": "started_at_ms",
+              "value": "={{ Date.now() }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      }
+    },
+    {
+      "id": "63094fd3-fcf0-5d64-95ea-98563669cbd7",
+      "name": "5 Inspect results — wait 1s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        6680,
+        300
+      ],
+      "parameters": {
+        "resume": "timeInterval",
+        "amount": 1,
+        "unit": "seconds"
+      },
+      "webhookId": "39caf581-3747-590e-bb71-49ec126390aa"
+    },
+    {
+      "id": "dd216819-a775-5037-b01f-5c0fe5849c5f",
+      "name": "5 Inspect results — status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6900,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/inspect_results' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "b09d2de0-e737-5fa1-b224-05cb63abe028",
+      "name": "5 Inspect results — completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7120,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0ae1de87-177f-59c5-8cb1-7d4b8b647436",
+              "leftValue": "={{ $json.status === 'completed' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5fe2b5e2-0112-57af-9c45-e82fee0934f6",
+      "name": "5 Inspect results — active within 15m?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7120,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "616195f4-19df-5f13-9d33-df39cfc9f850",
+              "leftValue": "={{ ['pending', 'queued', 'running'].includes($json.status) && Date.now() - $('5 Inspect results — poll clock').first().json.started_at_ms < $('Training configuration').first().json.poll_timeout_ms }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "7e77c7eb-9c48-53c8-8561-d14aa62dd383",
+      "name": "5 Inspect results — stop with reason",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        7340,
+        540
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'Run ' + $('Create training run').first().json.id + ': inspect_results stopped: ' + ($json.status || 'invalid bridge response') + '; ' + ($json.reason || $json.error || $json.detail || 'Polling exceeded 15 minutes or the stage returned an unexpected status. Inspect the saved stage status and logs.') + '; audit journal: ' + $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/journal' }}"
+      }
+    },
+    {
+      "id": "2e1a31fa-27fc-57f2-84a5-0a98c44f256c",
+      "name": "Read training run summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7620,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "70bed69f-e123-5f7f-8362-46b5ce085d8f",
+      "name": "Read audit journal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        7840,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/journal' }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          }
+        }
+      },
+      "notes": "Read-only journal: entries, verified, validation_reason and legacy_unverified. Verification checks local hash/sequence links; it does not authenticate the reported actor or make storage tamper-proof."
+    }
+  ],
+  "connections": {
+    "Run training manually": {
+      "main": [
+        [
+          {
+            "node": "Training configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Training configuration": {
+      "main": [
+        [
+          {
+            "node": "Create training run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create training run": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — start": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — start accepted?": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1 Validate dataset — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — poll clock": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — wait 1s": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — status": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — completed?": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — start",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1 Validate dataset — active within 15m?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — active within 15m?": {
+      "main": [
+        [
+          {
+            "node": "1 Validate dataset — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1 Validate dataset — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — start": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — start accepted?": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2 Build feature cache — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — poll clock": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — wait 1s": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — status": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — completed?": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — start",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2 Build feature cache — active within 15m?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — active within 15m?": {
+      "main": [
+        [
+          {
+            "node": "2 Build feature cache — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2 Build feature cache — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — start": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — start accepted?": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Benchmark baselines — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — poll clock": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — wait 1s": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — status": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — completed?": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — start",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Benchmark baselines — active within 15m?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — active within 15m?": {
+      "main": [
+        [
+          {
+            "node": "3 Benchmark baselines — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Benchmark baselines — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — start": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — start accepted?": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4 Train GRU — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — poll clock": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — wait 1s": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — status": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — completed?": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — start",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4 Train GRU — active within 15m?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — active within 15m?": {
+      "main": [
+        [
+          {
+            "node": "4 Train GRU — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4 Train GRU — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — start": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — start accepted?": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5 Inspect results — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — poll clock": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — wait 1s": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — status": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — completed?": {
+      "main": [
+        [
+          {
+            "node": "Read training run summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5 Inspect results — active within 15m?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — active within 15m?": {
+      "main": [
+        [
+          {
+            "node": "5 Inspect results — wait 1s",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5 Inspect results — stop with reason",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read training run summary": {
+      "main": [
+        [
+          {
+            "node": "Read audit journal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "saveExecutionProgress": true,
+    "executionTimeout": 4800
+  },
+  "pinData": {},
+  "tags": [],
+  "versionId": "51de0de1-b4ef-57ad-9278-07717e3bde33"
+}

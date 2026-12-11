@@ -1,0 +1,376 @@
+{
+  "diagnostic": {
+    "run_id": "fd3621291a0e48c3b57b5d5ca84cda5a",
+    "profile": "diagnostic",
+    "status": "diagnostic_complete",
+    "purpose": "test_fixture",
+    "production_ready": false,
+    "reported_initiator": {
+      "requested_by": "n8n workflow",
+      "workflow_id": "MScLabDiagnostic",
+      "workflow_execution_id": "7",
+      "authenticated": false
+    },
+    "journal_verified": true,
+    "journal_entries": 16,
+    "journal_head": {
+      "seq": 16,
+      "event_hash": "2fcb5f7d453eb2a167f524029c981f2375b3da0a829f28d281ae103839988ae8"
+    },
+    "journal_file": "n8n-diagnostic-journal.jsonl",
+    "journal_sha256": "17eaeec18826cd25608af593b44f818492b713c6a74d9f4d28ee04bbe333e1bc",
+    "runtime": {
+      "git_commit": "d966e128e2c413df66ffb3368e629425c66b507e",
+      "git_dirty": false,
+      "packages": {
+        "fastapi": "0.166.0",
+        "jsonschema": "4.26.0",
+        "numpy": "2.5.5",
+        "pydantic": "2.14.4",
+        "torch": "2.15.0",
+        "uvicorn": "0.56.0"
+      },
+      "python": {
+        "implementation": "CPython",
+        "version": "3.12.10"
+      },
+      "source_fingerprint": {
+        "file_count": 60,
+        "scope": [
+          "src/**/*.py",
+          "n8n/*.py",
+          "n8n/workflows/*.json"
+        ],
+        "sha256": "912323e8a10bd7b77b62d5402f5b58adef0d1f9a64786b015f498f6cc9cf11da"
+      }
+    },
+    "stages": {
+      "validate_dataset": {
+        "status": "completed",
+        "attempt": 1,
+        "started_at": "2026-12-11T06:41:43.400+00:00",
+        "finished_at": "2026-12-11T06:41:43.638+00:00",
+        "exit_code": 0,
+        "reason": null,
+        "command": [
+          "python",
+          "-u",
+          "-m",
+          "src.orchestration.worker",
+          "--stage",
+          "validate_dataset",
+          "--run-dir",
+          "<lab-runs>/fd3621291a0e48c3b57b5d5ca84cda5a",
+          "--attempt-dir",
+          "stages/validate_dataset/attempt-0001"
+        ]
+      },
+      "build_cache": {
+        "status": "completed",
+        "attempt": 1,
+        "started_at": "2026-12-11T06:41:44.441+00:00",
+        "finished_at": "2026-12-11T06:41:44.843+00:00",
+        "exit_code": 0,
+        "reason": null,
+        "command": [
+          "python",
+          "-u",
+          "-m",
+          "src.data.aa_build",
+          "--config",
+          "stages/build_cache/attempt-0001/data.json"
+        ]
+      },
+      "benchmark": {
+        "status": "completed",
+        "attempt": 1,
+        "started_at": "2026-12-11T06:41:45.485+00:00",
+        "finished_at": "2026-12-11T06:41:45.775+00:00",
+        "exit_code": 0,
+        "reason": null,
+        "command": [
+          "python",
+          "-u",
+          "-m",
+          "src.evaluation.aa_benchmark",
+          "--config",
+          "stages/benchmark/attempt-0001/config.json",
+          "--report",
+          "val"
+        ]
+      },
+      "train_gru": {
+        "status": "completed",
+        "attempt": 1,
+        "started_at": "2026-12-11T06:41:46.583+00:00",
+        "finished_at": "2026-12-11T06:41:48.877+00:00",
+        "exit_code": 0,
+        "reason": null,
+        "command": [
+          "python",
+          "-u",
+          "-m",
+          "src.training.aa_gru",
+          "--config",
+          "stages/train_gru/attempt-0001/config.json"
+        ]
+      },
+      "inspect_results": {
+        "status": "completed",
+        "attempt": 1,
+        "started_at": "2026-12-11T06:41:49.716+00:00",
+        "finished_at": "2026-12-11T06:41:49.957+00:00",
+        "exit_code": 0,
+        "reason": null,
+        "command": [
+          "python",
+          "-u",
+          "-m",
+          "src.orchestration.worker",
+          "--stage",
+          "inspect_results",
+          "--run-dir",
+          "<lab-runs>/fd3621291a0e48c3b57b5d5ca84cda5a",
+          "--attempt-dir",
+          "stages/inspect_results/attempt-0001"
+        ]
+      }
+    },
+    "inspection": {
+      "purpose": "test_fixture",
+      "reported_split": "val",
+      "quality_claim": "Diagnostic execution only; real action quality is not measured.",
+      "test_split": "not used; reserved for independent evaluation",
+      "deployed": false,
+      "production_ready": false,
+      "model_version": "lab-fd3621291a0e-86038221ad33",
+      "weights_sha256": "cef28f4cd36ad5fb80bdc1fe184f43051bdb9821a1f09b15d5a7f2c4a6e7d9a3",
+      "architecture": {
+        "hidden_size": 8,
+        "num_layers": 1,
+        "dropout": 0.0
+      },
+      "train_windows": 188,
+      "val_windows": 196,
+      "curves": [
+        {
+          "epoch": 1,
+          "train_loss": 0.7575437227884928,
+          "val_loss": 0.6443061828613281
+        },
+        {
+          "epoch": 2,
+          "train_loss": 0.6868251065413157,
+          "val_loss": 0.5700933933258057
+        },
+        {
+          "epoch": 3,
+          "train_loss": 0.6430389980475107,
+          "val_loss": 0.5349896550178528
+        }
+      ]
+    },
+    "dataset": {
+      "continuous": {
+        "recordings": 1,
+        "session_count": 1,
+        "annotations": 0,
+        "confirmed_positive_actions": {
+          "pickup": 0,
+          "handover": 0
+        },
+        "no_event_annotations": 0,
+        "cancelled_annotations": 0,
+        "ambiguous_annotations": 0
+      },
+      "train": {
+        "recordings": 2,
+        "session_count": 2,
+        "annotations": 3,
+        "confirmed_positive_actions": {
+          "pickup": 2,
+          "handover": 1
+        },
+        "no_event_annotations": 0,
+        "cancelled_annotations": 0,
+        "ambiguous_annotations": 0
+      },
+      "val": {
+        "recordings": 1,
+        "session_count": 1,
+        "annotations": 2,
+        "confirmed_positive_actions": {
+          "pickup": 1,
+          "handover": 1
+        },
+        "no_event_annotations": 0,
+        "cancelled_annotations": 0,
+        "ambiguous_annotations": 0
+      }
+    }
+  },
+  "real": {
+    "run_id": "23a468d9acc44fcd8a0c65f12af59dfd",
+    "profile": "real",
+    "status": "blocked",
+    "purpose": "training_candidate",
+    "production_ready": false,
+    "reported_initiator": {
+      "requested_by": "n8n workflow",
+      "workflow_id": "MScLabReal",
+      "workflow_execution_id": "8",
+      "authenticated": false
+    },
+    "journal_verified": true,
+    "journal_entries": 4,
+    "journal_head": {
+      "seq": 4,
+      "event_hash": "79e42a8f7948158ea12e0c0ba11acd2b486e369b50ac36639b6536d0bc701460"
+    },
+    "journal_file": "n8n-real-journal.jsonl",
+    "journal_sha256": "80af1a07a735a3ee99f29f066707d4cb586d9525d5726894ae3e2d427773687f",
+    "runtime": {
+      "git_commit": "d966e128e2c413df66ffb3368e629425c66b507e",
+      "git_dirty": false,
+      "packages": {
+        "fastapi": "0.166.0",
+        "jsonschema": "4.26.0",
+        "numpy": "2.5.5",
+        "pydantic": "2.14.4",
+        "torch": "2.15.0",
+        "uvicorn": "0.56.0"
+      },
+      "python": {
+        "implementation": "CPython",
+        "version": "3.12.10"
+      },
+      "source_fingerprint": {
+        "file_count": 60,
+        "scope": [
+          "src/**/*.py",
+          "n8n/*.py",
+          "n8n/workflows/*.json"
+        ],
+        "sha256": "912323e8a10bd7b77b62d5402f5b58adef0d1f9a64786b015f498f6cc9cf11da"
+      }
+    },
+    "stages": {
+      "validate_dataset": {
+        "status": "blocked",
+        "attempt": 1,
+        "started_at": "2026-12-11T06:42:08.979+00:00",
+        "finished_at": "2026-12-11T06:42:09.169+00:00",
+        "exit_code": 78,
+        "reason": "Set MOVDET_LAB_DATA_CONFIG to an existing local real_rgb data config, then create a new run.",
+        "command": [
+          "python",
+          "-u",
+          "-m",
+          "src.orchestration.worker",
+          "--stage",
+          "validate_dataset",
+          "--run-dir",
+          "<lab-runs>/23a468d9acc44fcd8a0c65f12af59dfd",
+          "--attempt-dir",
+          "stages/validate_dataset/attempt-0001"
+        ]
+      },
+      "build_cache": {
+        "status": "pending",
+        "attempt": 0,
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "reason": null,
+        "command": null
+      },
+      "benchmark": {
+        "status": "pending",
+        "attempt": 0,
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "reason": null,
+        "command": null
+      },
+      "train_gru": {
+        "status": "pending",
+        "attempt": 0,
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "reason": null,
+        "command": null
+      },
+      "inspect_results": {
+        "status": "pending",
+        "attempt": 0,
+        "started_at": null,
+        "finished_at": null,
+        "exit_code": null,
+        "reason": null,
+        "command": null
+      }
+    }
+  },
+  "application": {
+    "n8n_execution_id": "2",
+    "workflow_id": "MScApplication",
+    "job_id": "29424291faa1",
+    "status": "done",
+    "filename": "MotionScope-app-test-h264.mp4",
+    "summary": {
+      "frames": 120,
+      "fps": 12.0,
+      "tracks_total": 8,
+      "tracks_moving": 7
+    },
+    "processor": "pipeline",
+    "source_kind": "synthetic_fixture",
+    "quality_claim": "Public bus-image pan/loop for application transport, analysis and playback checks; not action-quality data.",
+    "input_sha256": "120b7a638eb8255ae2ab738e1af5d21f7043f4309e0ba80c4d83cbfaeebd584d"
+  },
+  "verification": {
+    "date": "2026-12-11",
+    "timezone": "Asia/Almaty",
+    "code_commit": "d966e128e2c413df66ffb3368e629425c66b507e",
+    "python_tests_passed": 333,
+    "python_tests_skipped": 1,
+    "new_orchestration_tests": 18,
+    "new_workflow_tests": 17,
+    "n8n_version": "2.50.9",
+    "node_version": "v24.11.1",
+    "browser_verified": {
+      "owner_setup_completed_by_user": true,
+      "workflows_visible": 3,
+      "diagnostic_execution": "7",
+      "status": "Succeeded",
+      "note": "The preceding audit-enabled execution5 was inspected in the browser; the final same-path execution is recorded by the actual n8n workflow context."
+    },
+    "limits": [
+      "No reviewed real RGB action dataset was supplied.",
+      "No real-data GRU or independent action-quality result was produced.",
+      "The lab does not deploy models or run the held-out final evaluation.",
+      "The journal verifies local sequence/head/hash consistency; it does not authenticate initiators or prevent administrator rewrites."
+    ],
+    "skip_reason": "Optional detector integration needs ultralytics and yolo11n.pt in this checkout.",
+    "independent_review": "All three concrete P2 findings fixed; independent fault cases and workflow predicates passed.",
+    "plan_document": {
+      "path": "docs/orchestration/MotionScope_Project_Plan_EN.docx",
+      "language": "en",
+      "pages": 12,
+      "sha256": "d7a27909c0c9d25c714957042815b19efb50faaeae661b7037443601408d5e71",
+      "visual_qa": "All12 finalrenderedpagesinspected; bundledPythonandLibreOffice."
+    },
+    "frontend_integration": {
+      "merged_pr": 39,
+      "main_commit": "9b88aa86057b1630aa5b96a0408aaabe6c3f5309",
+      "tests_passed": 126,
+      "build": "passed",
+      "lint": "passed",
+      "browser_verified": "Alert Log rendered filters, exports, local UTC+05 time controls and the correct empty history against the actual backend.",
+      "training_source_fingerprint_unchanged": true,
+      "app_url": "http://127.0.0.1:5176/#/alerts"
+    }
+  }
+}

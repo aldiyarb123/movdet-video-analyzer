@@ -23,6 +23,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set up Node for workflow expression checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -45,5 +50,5 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - name: Verify actual GRU weights and shared file/camera inference
-        run: python -m pytest -q tests/test_anticipation_contract.py tests/test_anticipation_runtime.py tests/test_aa_gru_training.py tests/test_team_integration.py tests/test_alerts.py
+      - name: Verify actual GRU weights and shared inference and training orchestration
+        run: python -m pytest -q tests/test_anticipation_contract.py tests/test_anticipation_runtime.py tests/test_aa_gru_training.py tests/test_team_integration.py tests/test_alerts.py tests/test_orchestration.py
