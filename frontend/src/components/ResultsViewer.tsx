@@ -32,6 +32,8 @@ interface ResultsViewerProps {
   onAnnotate: () => void;
   /** DIP-55: open the upload form with this job's settings. */
   onReuseSettings: (settings: AnalysisSettings) => void;
+  /** DIP-62: open the recording at this source time (seconds), e.g. from the alert log. */
+  startTimeS?: number | null;
 }
 
 const STATUS_LABELS: Record<JobStatus, string> = {
@@ -58,7 +60,7 @@ function movingLabel(moving: boolean | null): { text: string; className: string 
   return { text: "Unknown", className: "unknownTag" };
 }
 
-export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettings }: ResultsViewerProps) {
+export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettings, startTimeS = null }: ResultsViewerProps) {
   const [job, setJob] = useState<Job | null>(null);
   const [watchError, setWatchError] = useState<ApiError | null>(null);
   const [watchAttempt, setWatchAttempt] = useState(0);
@@ -332,6 +334,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 showOverlay={showOverlay}
                 onFrameChange={onFrameChange}
                 forecastHighlights={forecastHighlights}
+                startFrame={startTimeS !== null ? frameAtTime(startTimeS, tracks.fps, tracks.frames) : null}
                 onVideoError={() => setVideoError(true)}
               />
             )}
