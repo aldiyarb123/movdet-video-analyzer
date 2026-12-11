@@ -16,7 +16,10 @@ and real-data anticipation quality remain unverified.
 
 The [creation and delivery plan](implementation-plan.md) brings the problem,
 phase dependencies, owners, acceptance criteria and evidence into one document.
-Its matching Word deliverable is provided separately to the team.
+The matching [Word plan](MotionScope_Project_Plan_EN.docx) is also included for
+the team. The [implementation work log](work-log.md) and
+[verified execution evidence](../evidence/n8n-learning-lab-verification.md)
+record what has actually been implemented and checked.
 
 1. [Problem and measurable success criteria](problem-validation.md): why build
    this, for whom and what evidence would change the team's decision?

@@ -1,6 +1,6 @@
 {
   "diagnostic": {
-    "run_id": "421b9863495546778fad4e51db46d0ff",
+    "run_id": "fd3621291a0e48c3b57b5d5ca84cda5a",
     "profile": "diagnostic",
     "status": "diagnostic_complete",
     "purpose": "test_fixture",
@@ -8,19 +8,19 @@
     "reported_initiator": {
       "requested_by": "n8n workflow",
       "workflow_id": "MScLabDiagnostic",
-      "workflow_execution_id": "5",
+      "workflow_execution_id": "7",
       "authenticated": false
     },
     "journal_verified": true,
     "journal_entries": 16,
     "journal_head": {
       "seq": 16,
-      "event_hash": "445d267294f4308a185fd4186a50d830a0920d8862e879f5f2996ff8b2b8d603"
+      "event_hash": "2fcb5f7d453eb2a167f524029c981f2375b3da0a829f28d281ae103839988ae8"
     },
     "journal_file": "n8n-diagnostic-journal.jsonl",
-    "journal_sha256": "dcca19c7644401c48c34cf0ec4a38345b2137c949e4983276cd47351746d36f5",
+    "journal_sha256": "17eaeec18826cd25608af593b44f818492b713c6a74d9f4d28ee04bbe333e1bc",
     "runtime": {
-      "git_commit": "ddf5bcfd9380d560b8cc99218711f30725d2b39c",
+      "git_commit": "d966e128e2c413df66ffb3368e629425c66b507e",
       "git_dirty": false,
       "packages": {
         "fastapi": "0.166.0",
@@ -41,15 +41,15 @@
           "n8n/*.py",
           "n8n/workflows/*.json"
         ],
-        "sha256": "95efa134f9ae18791863fcefaebe9e0fff63f7721739850583309806c59aa37f"
+        "sha256": "912323e8a10bd7b77b62d5402f5b58adef0d1f9a64786b015f498f6cc9cf11da"
       }
     },
     "stages": {
       "validate_dataset": {
         "status": "completed",
         "attempt": 1,
-        "started_at": "2026-12-11T06:33:43.083+00:00",
-        "finished_at": "2026-12-11T06:33:43.368+00:00",
+        "started_at": "2026-12-11T06:41:43.400+00:00",
+        "finished_at": "2026-12-11T06:41:43.638+00:00",
         "exit_code": 0,
         "reason": null,
         "command": [
@@ -60,7 +60,7 @@
           "--stage",
           "validate_dataset",
           "--run-dir",
-          "<lab-runs>/421b9863495546778fad4e51db46d0ff",
+          "<lab-runs>/fd3621291a0e48c3b57b5d5ca84cda5a",
           "--attempt-dir",
           "stages/validate_dataset/attempt-0001"
         ]
@@ -68,8 +68,8 @@
       "build_cache": {
         "status": "completed",
         "attempt": 1,
-        "started_at": "2026-12-11T06:33:44.139+00:00",
-        "finished_at": "2026-12-11T06:33:44.542+00:00",
+        "started_at": "2026-12-11T06:41:44.441+00:00",
+        "finished_at": "2026-12-11T06:41:44.843+00:00",
         "exit_code": 0,
         "reason": null,
         "command": [
@@ -84,8 +84,8 @@
       "benchmark": {
         "status": "completed",
         "attempt": 1,
-        "started_at": "2026-12-11T06:33:45.197+00:00",
-        "finished_at": "2026-12-11T06:33:45.497+00:00",
+        "started_at": "2026-12-11T06:41:45.485+00:00",
+        "finished_at": "2026-12-11T06:41:45.775+00:00",
         "exit_code": 0,
         "reason": null,
         "command": [
@@ -102,8 +102,8 @@
       "train_gru": {
         "status": "completed",
         "attempt": 1,
-        "started_at": "2026-12-11T06:33:46.236+00:00",
-        "finished_at": "2026-12-11T06:33:48.784+00:00",
+        "started_at": "2026-12-11T06:41:46.583+00:00",
+        "finished_at": "2026-12-11T06:41:48.877+00:00",
         "exit_code": 0,
         "reason": null,
         "command": [
@@ -118,8 +118,8 @@
       "inspect_results": {
         "status": "completed",
         "attempt": 1,
-        "started_at": "2026-12-11T06:33:49.384+00:00",
-        "finished_at": "2026-12-11T06:33:49.621+00:00",
+        "started_at": "2026-12-11T06:41:49.716+00:00",
+        "finished_at": "2026-12-11T06:41:49.957+00:00",
         "exit_code": 0,
         "reason": null,
         "command": [
@@ -130,7 +130,7 @@
           "--stage",
           "inspect_results",
           "--run-dir",
-          "<lab-runs>/421b9863495546778fad4e51db46d0ff",
+          "<lab-runs>/fd3621291a0e48c3b57b5d5ca84cda5a",
           "--attempt-dir",
           "stages/inspect_results/attempt-0001"
         ]
@@ -143,7 +143,7 @@
       "test_split": "not used; reserved for independent evaluation",
       "deployed": false,
       "production_ready": false,
-      "model_version": "lab-421b98634955-c303b4ca0c0e",
+      "model_version": "lab-fd3621291a0e-86038221ad33",
       "weights_sha256": "cef28f4cd36ad5fb80bdc1fe184f43051bdb9821a1f09b15d5a7f2c4a6e7d9a3",
       "architecture": {
         "hidden_size": 8,
@@ -210,7 +210,7 @@
     }
   },
   "real": {
-    "run_id": "e50034eca5ed4ceb8ceb7e6173bedee4",
+    "run_id": "23a468d9acc44fcd8a0c65f12af59dfd",
     "profile": "real",
     "status": "blocked",
     "purpose": "training_candidate",
@@ -218,19 +218,19 @@
     "reported_initiator": {
       "requested_by": "n8n workflow",
       "workflow_id": "MScLabReal",
-      "workflow_execution_id": "6",
+      "workflow_execution_id": "8",
       "authenticated": false
     },
     "journal_verified": true,
     "journal_entries": 4,
     "journal_head": {
       "seq": 4,
-      "event_hash": "cb053a4415e660ff10c897be1f938af7bdad6ef9de6693988af4d195f19b0125"
+      "event_hash": "79e42a8f7948158ea12e0c0ba11acd2b486e369b50ac36639b6536d0bc701460"
     },
     "journal_file": "n8n-real-journal.jsonl",
-    "journal_sha256": "5d8ffa51c5250b13a4971bae80d6f9985e905998dd5830676d3ecd321c4c78f5",
+    "journal_sha256": "80af1a07a735a3ee99f29f066707d4cb586d9525d5726894ae3e2d427773687f",
     "runtime": {
-      "git_commit": "ddf5bcfd9380d560b8cc99218711f30725d2b39c",
+      "git_commit": "d966e128e2c413df66ffb3368e629425c66b507e",
       "git_dirty": false,
       "packages": {
         "fastapi": "0.166.0",
@@ -251,15 +251,15 @@
           "n8n/*.py",
           "n8n/workflows/*.json"
         ],
-        "sha256": "95efa134f9ae18791863fcefaebe9e0fff63f7721739850583309806c59aa37f"
+        "sha256": "912323e8a10bd7b77b62d5402f5b58adef0d1f9a64786b015f498f6cc9cf11da"
       }
     },
     "stages": {
       "validate_dataset": {
         "status": "blocked",
         "attempt": 1,
-        "started_at": "2026-12-11T06:34:14.788+00:00",
-        "finished_at": "2026-12-11T06:34:15.032+00:00",
+        "started_at": "2026-12-11T06:42:08.979+00:00",
+        "finished_at": "2026-12-11T06:42:09.169+00:00",
         "exit_code": 78,
         "reason": "Set MOVDET_LAB_DATA_CONFIG to an existing local real_rgb data config, then create a new run.",
         "command": [
@@ -270,7 +270,7 @@
           "--stage",
           "validate_dataset",
           "--run-dir",
-          "<lab-runs>/e50034eca5ed4ceb8ceb7e6173bedee4",
+          "<lab-runs>/23a468d9acc44fcd8a0c65f12af59dfd",
           "--attempt-dir",
           "stages/validate_dataset/attempt-0001"
         ]
@@ -333,25 +333,34 @@
   "verification": {
     "date": "2026-12-11",
     "timezone": "Asia/Almaty",
-    "code_commit": "ddf5bcfd9380d560b8cc99218711f30725d2b39c",
-    "python_tests_passed": 329,
+    "code_commit": "d966e128e2c413df66ffb3368e629425c66b507e",
+    "python_tests_passed": 333,
     "python_tests_skipped": 1,
-    "new_orchestration_tests": 15,
-    "new_workflow_tests": 16,
+    "new_orchestration_tests": 18,
+    "new_workflow_tests": 17,
     "n8n_version": "2.50.9",
     "node_version": "v24.11.1",
     "browser_verified": {
       "owner_setup_completed_by_user": true,
       "workflows_visible": 3,
-      "diagnostic_execution": "5",
+      "diagnostic_execution": "7",
       "status": "Succeeded",
-      "duration_s": 7.881
+      "note": "The preceding audit-enabled execution5 was inspected in the browser; the final same-path execution is recorded by the actual n8n workflow context."
     },
     "limits": [
       "No reviewed real RGB action dataset was supplied.",
       "No real-data GRU or independent action-quality result was produced.",
       "The lab does not deploy models or run the held-out final evaluation.",
       "The journal verifies local sequence/head/hash consistency; it does not authenticate initiators or prevent administrator rewrites."
-    ]
+    ],
+    "skip_reason": "Optional detector integration needs ultralytics and yolo11n.pt in this checkout.",
+    "independent_review": "All three concrete P2 findings fixed; independent fault cases and workflow predicates passed.",
+    "plan_document": {
+      "path": "docs/orchestration/MotionScope_Project_Plan_EN.docx",
+      "language": "en",
+      "pages": 12,
+      "sha256": "c6ff1afb00a4c2358c7fd99d72ba28cfff1999af5935149eb40a9388ed493eba",
+      "visual_qa": "All12 finalrenderedpagesinspected; bundledPythonandLibreOffice."
+    }
   }
 }
