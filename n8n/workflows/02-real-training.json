@@ -136,6 +136,40 @@
       }
     },
     {
+      "id": "7be821bf-3589-5a6d-9d93-4e4f374b1eb7",
+      "name": "1 Validate dataset — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        830,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fd147454-0d62-5cde-84db-760cacb0d845",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
       "id": "a09708c7-d620-543b-9a1f-868c112e1288",
       "name": "1 Validate dataset — poll clock",
       "type": "n8n-nodes-base.set",
@@ -320,6 +354,40 @@
             }
           }
         }
+      }
+    },
+    {
+      "id": "b9d895fe-572a-561e-a4f7-657021f5ed39",
+      "name": "2 Build feature cache — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2210,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0434f9a1-768a-55bb-8ee3-e7f72d92e340",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
     },
     {
@@ -510,6 +578,40 @@
       }
     },
     {
+      "id": "8f7ada95-48a4-5a23-b53f-bb643aa72b69",
+      "name": "3 Benchmark baselines — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3590,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2ae53097-44a9-5d05-b32a-18a4d2eaf3ca",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
       "id": "3815bbca-75de-5bed-af01-5ee53015c3bd",
       "name": "3 Benchmark baselines — poll clock",
       "type": "n8n-nodes-base.set",
@@ -697,6 +799,40 @@
       }
     },
     {
+      "id": "56730e8d-a625-5b5a-918c-b8ae37fbc2e0",
+      "name": "4 Train GRU — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4970,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "56ef9149-235b-5e70-8442-0ed5855ab6a2",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
       "id": "2047bb50-0a8a-5e12-b872-b7fb23ce2b73",
       "name": "4 Train GRU — poll clock",
       "type": "n8n-nodes-base.set",
@@ -881,6 +1017,40 @@
             }
           }
         }
+      }
+    },
+    {
+      "id": "f402222b-0ec3-5b3c-ac26-d7f407c3de01",
+      "name": "5 Inspect results — start accepted?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6350,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "51aa53f2-f2d2-53a7-b66b-b6fcdfe9c43c",
+              "leftValue": "={{ ['queued', 'running', 'completed'].includes($json.status) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
       }
     },
     {
@@ -1118,7 +1288,25 @@
       "main": [
         [
           {
+            "node": "1 Validate dataset — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Validate dataset — start accepted?": {
+      "main": [
+        [
+          {
             "node": "1 Validate dataset — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "1 Validate dataset — stop with reason",
             "type": "main",
             "index": 0
           }
@@ -1198,7 +1386,25 @@
       "main": [
         [
           {
+            "node": "2 Build feature cache — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Build feature cache — start accepted?": {
+      "main": [
+        [
+          {
             "node": "2 Build feature cache — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2 Build feature cache — stop with reason",
             "type": "main",
             "index": 0
           }
@@ -1278,7 +1484,25 @@
       "main": [
         [
           {
+            "node": "3 Benchmark baselines — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Benchmark baselines — start accepted?": {
+      "main": [
+        [
+          {
             "node": "3 Benchmark baselines — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Benchmark baselines — stop with reason",
             "type": "main",
             "index": 0
           }
@@ -1358,7 +1582,25 @@
       "main": [
         [
           {
+            "node": "4 Train GRU — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Train GRU — start accepted?": {
+      "main": [
+        [
+          {
             "node": "4 Train GRU — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "4 Train GRU — stop with reason",
             "type": "main",
             "index": 0
           }
@@ -1438,7 +1680,25 @@
       "main": [
         [
           {
+            "node": "5 Inspect results — start accepted?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Inspect results — start accepted?": {
+      "main": [
+        [
+          {
             "node": "5 Inspect results — poll clock",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "5 Inspect results — stop with reason",
             "type": "main",
             "index": 0
           }

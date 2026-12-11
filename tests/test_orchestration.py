@@ -5,13 +5,14 @@ import hashlib
 import os
 import signal
 import sys
+import threading
 import time
 
 from fastapi.testclient import TestClient
 import pytest
 
 from src.orchestration.app import create_app
-from src.orchestration.service import LabService, STAGES
+from src.orchestration.service import LabConflict, LabService, LabStorageError, STAGES
 from src.orchestration.worker import DatasetBlocked, validate_manifest, write_json
 from src.orchestration.diagnostic import write_fixture
 from src.orchestration.journal import canonical
@@ -352,3 +353,76 @@ def test_failed_started_event_never_launches_subprocess(tmp_path, monkeypatch):
         journal = client.get(f"/api/lab/runs/{run['id']}/journal").json()
         assert not journal["verified"]
         assert [e["event"] for e in journal["entries"]] == ["run_created", "stage_queued"]
+
+
+def test_pid_state_write_failure_reaps_process_before_releasing_worker(tmp_path, monkeypatch):
+    monkeypatch.setattr(LabService, "_command", lambda *args: [sys.executable, "-u", "-c", "import time; time.sleep(60)"])
+    service = LabService(tmp_path)
+    cleanup_entered, allow_cleanup = threading.Event(), threading.Event()
+    original_save, original_terminate = service._save, service._terminate_process
+    def fail_pid_write(state):
+        if any(stage.get("pid") for stage in state["stages"].values()):
+            raise OSError("disk full while persisting PID")
+        return original_save(state)
+    def pause_before_reaping(process):
+        if process is not None:
+            cleanup_entered.set()
+            assert allow_cleanup.wait(5)
+        return original_terminate(process)
+    try:
+        run = service.create("diagnostic")
+        other = service.create("diagnostic")
+        monkeypatch.setattr(service, "_save", fail_pid_write)
+        monkeypatch.setattr(service, "_terminate_process", pause_before_reaping)
+        service.start(run["id"], "validate_dataset")
+        assert cleanup_entered.wait(5)
+        process = service.process
+        assert process is not None and process.poll() is None
+        assert service.active == (run["id"], "validate_dataset")
+        with pytest.raises(LabConflict):
+            service.start(other["id"], "validate_dataset")
+        assert service.process is process and service.active is not None
+        allow_cleanup.set()
+        deadline = time.monotonic() + 5
+        while service.active and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert process.poll() == -signal.SIGKILL
+        assert service.active is None and service.process is None
+        stage = service.stage(run["id"], "validate_dataset")
+        assert stage["status"] == "blocked" and "persisting PID" in stage["reason"]
+        assert not service.journal(run["id"])["verified"]
+    finally:
+        allow_cleanup.set()
+        service.close()
+
+
+@pytest.mark.parametrize("operation", ["cancel", "close"])
+def test_cancel_and_shutdown_reap_process_even_when_all_storage_writes_fail(tmp_path, monkeypatch, operation):
+    monkeypatch.setattr(LabService, "_command", lambda *args: [sys.executable, "-u", "-c", "import time; time.sleep(60)"])
+    service = LabService(tmp_path)
+    try:
+        run = service.create("diagnostic")
+        service.start(run["id"], "validate_dataset")
+        deadline = time.monotonic() + 5
+        while service.process is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        process = service.process
+        assert process is not None and process.poll() is None
+        def unavailable(*args, **kwargs):
+            raise OSError("audit/state volume is read-only")
+        monkeypatch.setattr(service, "_save", unavailable)
+        monkeypatch.setattr("src.orchestration.service.append_event", unavailable)
+        if operation == "cancel":
+            with pytest.raises(LabStorageError, match="read-only"):
+                service.cancel(run["id"])
+        else:
+            service.close()
+        assert process.poll() == -signal.SIGKILL
+        service.close()
+        assert service.process is None and service.active is None
+        assert not service.journal(run["id"])["verified"]
+        assert service.run(run["id"])["status"] == "blocked"
+        with pytest.raises(ProcessLookupError):
+            os.killpg(process.pid, 0)
+    finally:
+        service.close()

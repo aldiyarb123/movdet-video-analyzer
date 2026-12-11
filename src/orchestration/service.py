@@ -49,6 +49,7 @@ class LabService:
         self.process: subprocess.Popen | None = None
         self.stopping = False
         self.audit_failures = {}
+        self.cancel_requests = set()
         self._recover()
 
     def _dir(self, run_id: str) -> Path:
@@ -259,6 +260,7 @@ class LabService:
                 self._event(state, "retry", name, metadata={"previous_attempt": previous["attempt"], "previous_status": previous["status"], "fresh_attempt_dir": stage["attempt_dir"]})
             self._event(state, "stage_queued", name, metadata={"attempt_dir": stage["attempt_dir"]})
             self._save(state)
+            self.cancel_requests.discard(run_id)
             self.active = (run_id, name)
             self.executor.submit(self._execute, run_id, name)
             return self._public_stage(state, name)
@@ -319,11 +321,12 @@ class LabService:
 
     def _execute(self, run_id, name):
         process = None
+        log = None
         try:
             with self.lock:
                 state = self._state(run_id)
                 stage = state["stages"][name]
-                if stage["status"] != "queued":
+                if stage["status"] != "queued" or run_id in self.cancel_requests:
                     return
                 attempt = self._dir(run_id) / stage["attempt_dir"]
                 command = self._command(state, name, attempt)
@@ -389,48 +392,102 @@ class LabService:
             pass
         except Exception as exc:
             with self.lock:
-                state = self._state(run_id)
-                stage = state["stages"][name]
-                stage.update(status="failed", finished_at=now(), reason=self._redact(f"Stage runner error: {exc}", run_id))
-                stage.pop("pid", None)
-                state["status"] = "failed"
                 try:
-                    self._event(state, "stage_failed", name, metadata={"reason": stage["reason"]})
-                    self._save(state)
+                    state = self._state(run_id)
+                    stage = state["stages"][name]
+                    stage.update(status="failed", finished_at=now(), reason=self._redact(f"Stage runner error: {exc}", run_id))
+                    stage.pop("pid", None)
+                    state["status"] = "failed"
+                    if isinstance(exc, OSError):
+                        self._audit_failure(state, name, exc)
+                    else:
+                        self._event(state, "stage_failed", name, metadata={"reason": stage["reason"]})
+                        self._save(state)
                 except LabStorageError:
                     pass
+                except OSError as storage_exc:
+                    reason = self._redact(f"Stage state/audit storage is unavailable: {storage_exc}. The owned process is being stopped; review storage and create a new run.", run_id)
+                    self.audit_failures[run_id] = (name, reason)
         finally:
-            with self.lock:
-                self.active = None
-                self.process = None
+            # A child remains owned until it has been terminated and reaped, even
+            # when PID persistence, audit writes or error reporting themselves fail.
+            cleaned = False
+            try:
+                self._terminate_process(process)
+                cleaned = True
+            finally:
+                if log is not None:
+                    try:
+                        log.close()
+                    except OSError as exc:
+                        self.audit_failures[run_id] = (name, self._redact(f"Stage log storage failed during cleanup: {exc}. The owned process was stopped; review storage before continuing.", run_id))
+                with self.lock:
+                    if cleaned:
+                        self.active = None
+                        self.process = None
+                    else:
+                        self.stopping = True
+                        self.audit_failures[run_id] = (name, "Owned process cleanup failed; the worker remains reserved. Stop the process and repair the local lab before continuing.")
+
+    @staticmethod
+    def _terminate_process(process):
+        if process is None:
+            return
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        finally:
+            if process.poll() is None:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+            process.wait(timeout=5)
 
     def cancel(self, run_id, *, interrupted=False):
         with self.lock:
-            state = self._state(run_id)
+            owned = self.active and self.active[0] == run_id
+            name = self.active[1] if owned else None
+            if owned:
+                # Stop first: storage errors must never prevent cancellation or
+                # shutdown, nor allow a queued command to start afterwards.
+                self.cancel_requests.add(run_id)
+                self._terminate_process(self.process)
+            try:
+                state = self._state(run_id)
+            except OSError as exc:
+                reason = self._redact(f"Cancellation stopped owned work, but run state could not be read: {exc}. Cancellation was not persisted; review storage before continuing.", run_id)
+                self.audit_failures[run_id] = (name, reason)
+                raise LabStorageError(run_id, name, reason) from exc
             if not any(stage["status"] in ACTIVE for stage in state["stages"].values()):
                 return self.run(run_id)
+            audit_error = None
             for stage in state["stages"].values():
                 if stage["status"] in ACTIVE:
                     stage.update(status="interrupted" if interrupted else "cancelled", finished_at=now(),
                                  reason="Bridge shut down before completion." if interrupted else "Cancelled by local operator.")
                     try:
                         self._event(state, "stage_" + stage["status"], stage["name"], metadata={"reason": stage["reason"]})
-                    except LabStorageError:
-                        # Cancellation must still terminate an owned subprocess
-                        # when audit storage fails; the run remains audit-blocked.
-                        pass
+                    except LabStorageError as exc:
+                        audit_error = exc
             state["status"] = "blocked" if state.get("audit_error") else "interrupted" if interrupted else "cancelled"
-            self._save(state)
-            if self.active and self.active[0] == run_id and self.process and self.process.poll() is None:
-                try:
-                    os.killpg(self.process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
+            try:
+                self._save(state)
+            except OSError as exc:
+                audit_error = self._audit_failure(state, name, exc)
+            if audit_error:
+                raise audit_error
             return self.run(run_id)
 
     def close(self):
-        with self.lock:
-            self.stopping = True
-            if self.active:
-                self.cancel(self.active[0], interrupted=True)
-        self.executor.shutdown(wait=True)
+        try:
+            with self.lock:
+                self.stopping = True
+                if self.active:
+                    try:
+                        self.cancel(self.active[0], interrupted=True)
+                    except LabStorageError:
+                        pass
+        finally:
+            self.executor.shutdown(wait=True)

@@ -151,11 +151,13 @@ def _training(profile: str, bridge_url: str) -> dict:
     for index, (stage, label, inputs, outputs) in enumerate(STAGES):
         x = 720 + index * 1380
         start, clock, wait, poll = f"{label} — start", f"{label} — poll clock", f"{label} — wait 1s", f"{label} — status"
+        accepted = f"{label} — start accepted?"
         completed, active, stopped = f"{label} — completed?", f"{label} — active within 15m?", f"{label} — stop with reason"
         route = "={{ $('Training configuration').first().json.bridge_url + '/api/lab/runs/' + $('Create training run').first().json.id + '/stages/" + stage + "' }}"
         nodes += [
             _note(profile, f"{label} — contract", f"## {label}\n**Owner:** local training bridge\n\n**Input:** {inputs}\n\n**Output:** {outputs}", x - 20, 10),
             _http(profile, start, "POST", route, x, 300, never_error=True),
+            _if(profile, accepted, "={{ ['queued', 'running', 'completed'].includes($json.status) }}", x + 110, 540),
             _set(profile, clock, {"started_at_ms": "={{ Date.now() }}"}, x + 220, 300),
             _wait(profile, wait, x + 440, 300),
             _http(profile, poll, "GET", route, x + 660, 300, never_error=True),
@@ -168,7 +170,9 @@ def _training(profile: str, bridge_url: str) -> dict:
                   x + 1100, 540),
         ]
         _connect(connections, previous, start)
-        _connect(connections, start, clock)
+        _connect(connections, start, accepted)
+        _connect(connections, accepted, clock, 0)
+        _connect(connections, accepted, stopped, 1)
         _connect(connections, clock, wait)
         _connect(connections, wait, poll)
         _connect(connections, poll, completed)

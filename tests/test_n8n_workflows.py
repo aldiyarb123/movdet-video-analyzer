@@ -63,6 +63,7 @@ def test_training_stages_cannot_advance_without_completion(profile):
     previous = "Create training run"
     for index, (stage, label, _, _) in enumerate(generator.STAGES):
         start = f"{label} — start"
+        accepted = f"{label} — start accepted?"
         clock = f"{label} — poll clock"
         wait = f"{label} — wait 1s"
         poll = f"{label} — status"
@@ -72,7 +73,14 @@ def test_training_stages_cannot_advance_without_completion(profile):
         next_start = (f"{generator.STAGES[index + 1][1]} — start"
                       if index + 1 < len(generator.STAGES) else "Read training run summary")
         assert _targets(workflow, previous) == [start]
-        assert _targets(workflow, start) == [clock]
+        assert _targets(workflow, start) == [accepted]
+        assert _targets(workflow, accepted, 0) == [clock]
+        assert _targets(workflow, accepted, 1) == [stopped]
+        # Rejected POST responses carry the original reason straight to Stop;
+        # polling a persisted pending stage must never hide a busy/integrity block.
+        assert poll not in _reachable(workflow, stopped)
+        assert clock not in _reachable(workflow, start, excluded={accepted})
+        assert "$json.reason" in nodes[stopped]["parameters"]["errorMessage"]
         assert _targets(workflow, clock) == [wait]
         assert _targets(workflow, wait) == [poll]
         assert _targets(workflow, poll) == [completed]
@@ -167,7 +175,7 @@ def test_parameterization_keeps_ids_stable_and_rejects_remote_or_authenticated_s
             generator.build_workflows(bridge_url=value)
 
 
-def test_actual_poll_expressions_stop_at_deadline_and_on_all_terminal_statuses():
+def test_actual_gate_expressions_reject_start_blockers_and_bound_polling():
     """Evaluate exported JS expressions, including timeout boundary, without n8n installed."""
     node = shutil.which("node")
     if node is None:
@@ -179,10 +187,16 @@ def test_actual_poll_expressions_stop_at_deadline_and_on_all_terminal_statuses()
                 continue
             expression = item["parameters"]["conditions"]["conditions"][0]["leftValue"]
             active = "within 15m?" in item["name"]
+            accepted = item["name"].endswith("— start accepted?")
             success = "done" if workflow["id"] == generator.WORKFLOW_IDS["application"] else "completed"
             for status in ["pending", "queued", "running", "completed", "done", "blocked", "failed", "cancelled", "interrupted", "unknown", None]:
                 for elapsed in [1000, generator.POLL_TIMEOUT_MS - 1, generator.POLL_TIMEOUT_MS, generator.POLL_TIMEOUT_MS + 1]:
-                    expected = (status in (["queued", "running"] if success == "done" else ["pending", "queued", "running"]) and elapsed < generator.POLL_TIMEOUT_MS) if active else status == success
+                    if accepted:
+                        expected = status in ["queued", "running", "completed"]
+                    elif active:
+                        expected = status in (["queued", "running"] if success == "done" else ["pending", "queued", "running"]) and elapsed < generator.POLL_TIMEOUT_MS
+                    else:
+                        expected = status == success
                     cases.append({"expression": expression[3:-2].strip(), "status": status,
                                   "now": elapsed, "expected": expected})
     script = """
@@ -234,6 +248,42 @@ for (const c of JSON.parse(fs.readFileSync(0, 'utf8'))) {
   const expected = {profile: c.profile, requested_by: 'n8n workflow',
     workflow_id: c.workflow_id, workflow_execution_id: '123'};
   if (JSON.stringify(actual) !== JSON.stringify(expected)) throw Error(JSON.stringify({actual, expected}));
+}
+"""
+    result = subprocess.run([node, "-e", script], input=json.dumps(cases), text=True, capture_output=True, timeout=30)
+    assert result.returncode == 0, result.stderr
+
+
+def test_busy_and_integrity_blockers_keep_the_original_post_reason_without_polling():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is needed to evaluate n8n's JavaScript expressions")
+    cases = []
+    for workflow in generator.build_workflows()[:2]:
+        nodes = _nodes(workflow)
+        for _, label, _, _ in generator.STAGES:
+            accepted = f"{label} — start accepted?"
+            rejected = _targets(workflow, accepted, 1)
+            assert rejected == [f"{label} — stop with reason"]
+            assert nodes[rejected[0]]["type"] == "n8n-nodes-base.stopAndError"
+            assert _reachable(workflow, rejected[0]) == set(rejected)
+            for reason in ["Another training run is active", "Audit journal verification failed"]:
+                cases.append({
+                    "gate": nodes[accepted]["parameters"]["conditions"]["conditions"][0]["leftValue"][3:-2].strip(),
+                    "error": nodes[rejected[0]]["parameters"]["errorMessage"][3:-2].strip(),
+                    "reason": reason,
+                })
+    script = """
+const fs = require('fs');
+const vm = require('vm');
+for (const c of JSON.parse(fs.readFileSync(0, 'utf8'))) {
+  const context = {$json: {status: 'blocked', reason: c.reason},
+    $: (name) => ({first: () => ({json: name === 'Create training run'
+      ? {id: 'busy-run-123'} : {bridge_url: 'http://127.0.0.1:8770'}})})};
+  if (vm.runInNewContext(c.gate, context) !== false) throw Error('Rejected POST entered polling');
+  const message = vm.runInNewContext(c.error, context);
+  if (!message.includes(c.reason) || !message.includes('busy-run-123') ||
+      !message.includes('/api/lab/runs/busy-run-123/journal')) throw Error(message);
 }
 """
     result = subprocess.run([node, "-e", script], input=json.dumps(cases), text=True, capture_output=True, timeout=30)
