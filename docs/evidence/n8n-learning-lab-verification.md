@@ -24,6 +24,10 @@ Follow [n8n setup](../../n8n/README.md). The operator completes local owner setu
 
 The public JSONL exports can be checked with src.orchestration.journal.inspect_journal and verify_anchor using the run ID and journal_head from the receipt. Original local execution history, attempts, inputs and logs remain under ignored out/ directories. Existing pre-journal runs stay legacy_unverified; no past events were invented.
 
+## Integration with the latest application
+
+Teammate PR #39 (DIP-62) was merged from main. Its frontend passed 126 tests, build and lint. The actual browser rendered the alert log with filters/exports and the correct empty-history state. No diagnostic forecast was inserted into the application. The relevant training source fingerprint equals that of the final recorded training run; the teammate merge changed frontend/documentation only.
+
 ## Limits
 
 No reviewed real RGB action dataset, trained real-data GRU or independent quality measurement was supplied. Validation/test-fixture metrics are not predictive accuracy. The lab neither deploys models nor scores/tunes the held-out final test. A local journal verifies consistency under its stated checks, not authenticated identity or protection against an administrator rewriting the store. These limits are retained in the operational guide and team plan.

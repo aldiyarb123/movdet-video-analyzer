@@ -43,11 +43,11 @@ The local engineering setup now demonstrates real processing and real trainer ex
 
 The diagnostic profile uses generated feature sequences and labels. It executes the trainer rather than substituting prepared metrics. Its artifact has purpose=test_fixture and is not installed as an application model. The public Ultralytics bus-pan clip is a separate transport and vision diagnostic; it is not a reviewed pickup/handover dataset.
 
-The application workflow currently runs real detection/tracking on its configured file with features, forecasts and alerts disabled by default. Successful upload, processing and track retrieval demonstrate that integration path. They do not demonstrate early action forecasts.
+DIP-62 frontend history, alert details, filters, exports, manual review and clips merged through PR 39. Verification with a real action artifact and user pilot remains pending. The application workflow runs actual detection/tracking with forecasts and alerts disabled by default; its completed video job does not demonstrate action anticipation.
 
 ### Where the work lives
 
-The reviewed repository base is commit 6fd58d5. The local orchestration work is on DIP-46-n8n-training-workflows. Use the branch containing the n8n and bridge changes; do not assume local changes are already reviewed or merged into main. Record the exact commit and any local changes with every experiment.
+DIP-62 merged into main at commit 9b88aa8 on 11 December 2026. The orchestration work is on DIP-46-n8n-training-workflows in PR 40. Record the exact commit and any local changes with each experiment; review and merge status remain separate from real-data validation.
 
 ## 3 System design and learning concepts
 
@@ -172,9 +172,9 @@ Aldiyar owns model integration. Alikhan reviews the artifact and Asylkhan checks
 
 Acceptance: file/camera evidence matches the documented contract; unsupported conditions are visible; installation and rollback steps are recorded; a diagnostic artifact cannot enter the normal production model path.
 
-### Complete history and review with DIP 62
+### Verify merged history and review with DIP 62
 
-Asylkhan owns the remaining history and UX integration, with Aldiyar reviewing API use and Alikhan reviewing event semantics. Use actual jobs, tracks, forecasts and persistent alert/history resources. Preserve the immutable first forecast separately from a manual event confirmation.
+DIP-62 history and review implementation is merged. Asylkhan now owns integration verification with a real artifact and pilot, with Aldiyar reviewing API use and Alikhan reviewing event semantics. Use actual jobs, tracks, forecasts and persistent history; preserve the immutable first forecast separately from manual confirmation.
 
 - Let the operator open the source video or available evidence clip at the candidate time, inspect person/object tracks and review the action. Handle explicit clip states, empty history, pagination, filters and exports.
 
@@ -192,13 +192,13 @@ Acceptance: the complete flow is usable from source selection to evidence review
 
 ## 8 Responsibilities and proposed sequence
 
-The critical path is operator research, a reviewed RGB dataset, accepted train/validation experiments, an independent frozen test, application model integration with DIP-62 history/UX, and defense evidence. Infrastructure and interface work can progress while the data dependency is unresolved.
+The critical path is operator research, reviewed RGB data, train/validation selection, independent testing, model integration with the merged DIP-62 history flow, and defense evidence. Infrastructure and interface verification proceed in parallel.
 
 | Member | Accountable work | Next reviewable handoff |
 | --- | --- | --- |
 | Aldiyar | Problem validation; detector/tracker/features; bridge/n8n; backend and model integration. | Operator findings; reliable extraction; visible run evidence; artifact compatibility and file/camera checks. |
 | Alikhan | Data/review/splits; cache and baselines; GRU; independent evaluation. | Accepted manifest and coverage; reproducible comparison; immutable artifact/report; frozen independent results. |
-| Asylkhan | Actual results and annotation UI; live forecasts; DIP-62 history/UX; user-task comparison. | Evidence-aligned review flow, truthful statuses and errors, timed manual-versus-assisted task results. |
+| Asylkhan | Results and annotation UI; forecasts; verify merged DIP-62; user-task comparison. | Evidence-aligned review flow, truthful statuses and errors, timed manual-versus-assisted task results. |
 
 ### What we do now
 
@@ -206,16 +206,16 @@ Aldiyar arranges discovery interviews and verifies that another member can start
 
 ### What follows the pilot
 
-Alikhan scales collection only after the extraction/review process works, freezes splits and runs the cache/baseline comparison. Aldiyar resolves extractor or contract failures and preserves the local stage evidence. Asylkhan continues annotation/history integration against actual schemas. After a candidate model is selected, freeze the independent protocol, test, then integrate and measure user benefit.
+Alikhan scales collection after extraction/review works, freezes splits and runs the cache/baseline comparison. Aldiyar resolves extractor or contract failures and preserves stage evidence. Asylkhan verifies the merged history/review flow against actual schemas and later the real artifact. After selecting a candidate model, freeze the independent protocol, test, then integrate and measure user benefit.
 
 | Relative period | Proposed focus | Exit condition |
 | --- | --- | --- |
 | Week 1 | Interviews; small recording/review pilot; teammate reproduction. | Chosen task and criteria; usable reviewed pilot; measured effort. |
 | Week 2 | Broaden data coverage; freeze splits; build cache and baselines. | Accepted data and reproducible baseline report. |
-| Week 3 | GRU validation experiments and error review; finish UI in parallel. | Frozen candidate, parameters and evaluation protocol. |
+| Week 3 | GRU validation experiments and error review; verify merged UI in parallel. | Frozen candidate, parameters and evaluation protocol. |
 | Week 4 | Independent evaluation; reviewed integration; user tasks and defense. | Evidence-backed accept/change decision and reproducible demonstration. |
 
-These four weeks are uncommitted planning estimates, not a promised deadline. The larger collection targets may exceed this outline. Re-estimate after timing the first pilot and prioritize a smaller honest experiment over unreviewed volume. No deadline has been supplied.
+The four weeks are uncommitted estimates; the larger collection targets may take longer. Re-estimate after the timed pilot. No deadline has been supplied. We use 40 percent as an internal planning target pending the forthcoming requirements file; it is not an institutional completion assessment.
 
 ## 9 Operate and understand the local n8n lab
 

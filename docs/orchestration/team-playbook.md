@@ -5,6 +5,13 @@ the team's existing action-anticipation code into shared, observable work. It
 does not report a trained real-data model, verified demand or completed user
 interviews. All deliverables and prompts below are in English.
 
+DIP-62 alert history, details, filters, exports, manual review and clips are now
+merged through PR 39 at main commit `9b88aa8`. Asylkhan's next handoff is
+integration verification with the real artifact and user pilot, rather than
+reimplementing that frontend. Actual model and user-quality acceptance remains
+pending. The team's 40 percent figure is an internal planning target awaiting
+the forthcoming requirements file, not an institutional completion assessment.
+
 ## Ownership and handoffs
 
 | Work | Accountable owner | Input | Reviewable output | Next reviewer |
@@ -289,6 +296,9 @@ are not real identities. A forecast/candidate is not a confirmed event. There
 is no verified business need or independently measured real-data accuracy yet.
 
 Render actual job/video/track/forecast/history data and original video timing.
+DIP-62 history/review UI is merged through PR 39; inspect the merged code and
+verify it with actual schemas, then a real artifact and pilot. Do not recreate
+completed frontend work or fabricate events to make the history look populated.
 Respect coordinate scaling, letterboxing, seeking and frame IDs. Show model ID,
 unavailable model, insufficient data, errors, cancellation and blocked reasons.
 Do not replace missing GRU output with simulated predictions or display

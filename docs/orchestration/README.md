@@ -44,11 +44,17 @@ record what has actually been implemented and checked.
 | Real-trained action artifact | Not supplied; a synthetic test artifact is not a replacement |
 | Public bus-pan demonstration | A public Ultralytics transport/vision diagnostic fixture; no reviewed pickup/handover labels and no action-quality evidence |
 | Independent model accuracy | Not established by a synthetic run or validation report |
+| DIP-62 history and review UI | Merged through PR 39 at main commit `9b88aa8`; real-artifact integration and user-pilot verification remain pending |
 | Operator demand and saved review time | Hypotheses until actual interviews and comparative tasks are completed |
 
 This table is a setup snapshot. Update it only with links to actual later
 evidence; a completed implementation task or green n8n execution does not supply
 missing data or measurements.
+
+The team uses 40 percent as an internal planning target pending the forthcoming
+requirements file. It is not an institutional completion assessment. The
+[creation plan](implementation-plan.md) keeps implementation progress separate
+from real-data and user-quality acceptance.
 
 ## Architecture: n8n coordinates; Python does the work
 

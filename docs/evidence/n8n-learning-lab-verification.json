@@ -359,8 +359,18 @@
       "path": "docs/orchestration/MotionScope_Project_Plan_EN.docx",
       "language": "en",
       "pages": 12,
-      "sha256": "c6ff1afb00a4c2358c7fd99d72ba28cfff1999af5935149eb40a9388ed493eba",
+      "sha256": "d7a27909c0c9d25c714957042815b19efb50faaeae661b7037443601408d5e71",
       "visual_qa": "All12 finalrenderedpagesinspected; bundledPythonandLibreOffice."
+    },
+    "frontend_integration": {
+      "merged_pr": 39,
+      "main_commit": "9b88aa86057b1630aa5b96a0408aaabe6c3f5309",
+      "tests_passed": 126,
+      "build": "passed",
+      "lint": "passed",
+      "browser_verified": "Alert Log rendered filters, exports, local UTC+05 time controls and the correct empty history against the actual backend.",
+      "training_source_fingerprint_unchanged": true,
+      "app_url": "http://127.0.0.1:5176/#/alerts"
     }
   }
 }

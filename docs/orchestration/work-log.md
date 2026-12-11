@@ -17,9 +17,10 @@ Recorded on 11 December 2026. This log records development and verification; exp
 | 11 | Repeated independent checks and complete local suite after fixes | 333 passed, 1 optional model-backed test skipped;18 orchestration tests and17 workflow tests; source commit d966e12 |
 | 12 | Executed the final source version through n8n and exported verified records | Diagnostic execution 7: 16 events; real execution 8: 4 events, correctly blocked; JSONL and verification receipt in docs/evidence |
 | 13 | Rendered and inspected the complete English project plan with role assignments and acceptance gates | MotionScope_Project_Plan_EN.docx, 12 pages; matching implementation-plan.md |
-| 14 | Prepared reviewable repository delivery and extended CPU CI coverage | PR references DIP-46; separate team review remains required before merge |
+| 14 | Published repository delivery and extended CPU CI coverage | PR #40 references DIP-46; initial CI passed; separate team review remains required before merge |
+| 15 | Integrated the already approved DIP-62 frontend update from main 9b88aa8 and updated the plan | 126 frontend tests, build and lint passed; real browser displayed the alert log and correct empty state; training source fingerprint unchanged |
 
-The operator's later diploma requirements file will be mapped to these actual artifacts. The team's 40 percent target is a planning objective; no institutional completion percentage is asserted without that comparison. The current delivery is a working engineering milestone, including the video-analysis application and visible technical learning cycle. Reviewed real recordings, a trained real-data model, independent evaluation, remaining review-interface work and measured operator value remain distinct acceptance tasks.
+The operator's later diploma requirements file will be mapped to these actual artifacts. The team's 40 percent target is a planning objective; no institutional completion percentage is asserted without that comparison. The current delivery is a working engineering milestone, including the video-analysis application and visible technical learning cycle. Reviewed real recordings, a trained real-data model, independent evaluation, real-data verification of the merged review interface and measured operator value remain distinct acceptance tasks.
 
 ## How to continue recording work
 
