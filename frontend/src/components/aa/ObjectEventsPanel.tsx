@@ -361,7 +361,9 @@ export default function ObjectEventsPanel({
                   </span>
                 </div>
                 <div className={response.sources_available[source] === false ? "laneTrack unavailable" : "laneTrack"}>
-                  <div className="laneRange" style={{ left: `${rangeLeft}%`, width: `${Math.max(0, rangeRight - rangeLeft)}%` }} />
+                  {response.sources_available[source] !== false && (
+                    <div className="laneRange" style={{ left: `${rangeLeft}%`, width: `${Math.max(0, rangeRight - rangeLeft)}%` }} />
+                  )}
                   {lanes[source].map((item) => (
                     <button
                       key={item.event.event_id}
