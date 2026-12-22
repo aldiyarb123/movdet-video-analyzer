@@ -33,11 +33,21 @@ DIP-58 decision rule.
 python -m src.data.aa_build --config config/aa.example.json
 python -m src.evaluation.aa_benchmark --config config/aa_benchmark.example.json          # DIP-54, validation
 python -m src.training.aa_gru --config config/aa_gru.example.json                        # DIP-57
-cp -r out/aa_gru/<run_id>/artifact models/anticipation/action-gru-v1
+# install and activate the frozen model through the DIP-69 API (uvicorn src.backend.app:app running)
+curl -s -X POST http://127.0.0.1:8000/api/anticipation/models -F model_id=action-gru-v1 \
+     -F manifest=@out/aa_gru/<run_id>/artifact/manifest.json -F weights=@out/aa_gru/<run_id>/artifact/weights.pt
+curl -s -X POST http://127.0.0.1:8000/api/anticipation/models/action-gru-v1/activate
 # set baseline_results in config/aa_final.example.json to out/aa_benchmark/<hash>/results.json
 python -m src.evaluation.aa_final --config config/aa_final.example.json                   # once
 python -m src.evaluation.aa_final --config config/aa_final.example.json --rerun-reason "reproduction by <name>"
 ```
+
+The upload is rejected (and nothing is installed) if the artifact does not match the runtime
+feature contract, class order or weights SHA-256; see [DIP-69](dip-69.md). Fallback without a
+running API: copy the directory by hand with
+`cp -r out/aa_gru/<run_id>/artifact models/anticipation/action-gru-v1`. `aa_final` reads the
+artifact by `model_id` from `model_root`, so both ways give the same files; only the API path
+validates them and records the activation.
 
 Exit code 1 if any integrity check fails; such results must not be reported.
 

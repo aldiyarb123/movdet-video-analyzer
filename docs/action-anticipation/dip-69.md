@@ -88,7 +88,8 @@ activation, `GET .../active` reports `state: unavailable` with its `error_code`.
 - the resolved ID is written into the stored job/camera settings;
 - `Job.anticipation_model` / `CameraStatus.anticipation_model` record `model_id`, `model_version`
   and `weights_sha256`; forecasts already carry `model_version` and `weights_sha256`;
-- the pipeline result `tracks.json -> anticipation.model_id` names the model.
+- the pipeline result `tracks.json -> anticipation` holds `model_id`, `model_version` and
+  `weights_sha256` of the resolved artifact.
 
 A running job or camera session keeps its model when another model is activated or rolled back
 (installed artifacts are immutable). An explicit `model_id` keeps working as before.
@@ -102,7 +103,15 @@ A running job or camera session keeps its model when another model is activated 
 | 3 | Incompatible feature contract or class order rejected | `check_contract` codes `incompatible_feature_contract` / `incompatible_class_order`; existing `read_artifact` checks | `test_incompatible_feature_contract_is_rejected_and_active_model_kept` (changed order, missing feature), `test_wrong_schema_version_is_an_incompatible_feature_contract`, `test_incompatible_class_order_is_rejected_and_active_model_kept`, `test_unsupported_horizon_is_rejected`, `test_existing_read_artifact_checks_are_applied`, `test_weights_not_matching_manifest_sha256_install_nothing`, `test_oversized_weights_are_rejected_before_install` |
 | 4 | Rejection preserves the active model | Validation happens before any state change; staging directory removed; atomic registry write | the tests above plus `test_activation_of_artifact_that_became_invalid_keeps_active_model`, `test_rollback_target_that_became_invalid_keeps_active_model`, `test_artifact_replaced_by_hand_is_not_a_valid_rollback_target`, `test_failed_registry_write_leaves_previous_file_intact`, `test_concurrent_activations_keep_a_valid_registry`, `test_duplicate_model_id_is_409_and_keeps_the_original` |
 | 5 | Demonstrate rollback to the previous version | `rollback` re-activates the previous distinct model; 409 without one | `test_rollback_demo_returns_to_previous_version` |
-| 6 | Jobs/cameras use the active model; running work unaffected | `resolve_settings` at job/camera start; recorded `anticipation_model` | `test_job_without_model_id_records_active_model_and_ignores_later_activation`, `test_camera_session_without_model_id_records_active_model`, `test_missing_registry_keeps_the_previous_default` |
+| 6 | Jobs/cameras use the active model; running work unaffected | `resolve_settings` at job/camera start; recorded `anticipation_model` and `tracks.json -> anticipation` | `test_job_without_model_id_records_active_model_and_ignores_later_activation`, `test_camera_session_without_model_id_records_active_model`, `test_missing_registry_keeps_the_previous_default`, `test_tracks_json_records_resolved_model_id_version_and_sha` (`tests/test_anticipation_runtime.py`, needs PyTorch) |
+
+### Additions beyond the issue text
+
+| Addition | Why | Test (`tests/test_model_registry.py`) |
+|---|---|---|
+| `GET /api/anticipation/models/history` | Shows the activation/rollback trail used by the demo and for audit | `test_history_endpoint_lists_activations_in_order_without_paths`, `test_rollback_demo_returns_to_previous_version` |
+| `incompatible_horizons` error code | A horizon outside 0.5/1/2 s gets its own code instead of the generic `invalid_manifest` | `test_unsupported_horizon_is_rejected` |
+| `artifact_changed` on rollback | A model directory replaced by hand after activation is not silently treated as the old version | `test_artifact_replaced_by_hand_is_not_a_valid_rollback_target` |
 
 ## Demo
 
@@ -152,5 +161,8 @@ The same flow runs without real weights in `test_rollback_demo_returns_to_previo
 - There is no delete endpoint; remove an unused artifact by hand while it is not active.
 - The file lock is advisory and POSIX-only (Linux/macOS, the Docker image); several API
   replicas need a shared models volume that supports `flock`.
-- The frontend still sends an explicit `model_id`; selecting "active model" in the UI is a
-  follow-up.
+
+## Follow-up
+
+- Frontend types should allow model_id to be omitted (Asylkhan, UI). The UI currently always sends
+  an explicit `model_id`, so it keeps working, but it cannot select "use the active model" yet.
