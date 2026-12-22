@@ -100,6 +100,36 @@ export function buildFrameIndex(tracks: Track[]): Map<number, FrameBox[]> {
 }
 
 /**
+ * DIP-74: the box under a point of the player (display pixels), among the
+ * boxes of the shown frame that `accept` allows. When boxes overlap, the
+ * smallest one wins, so an item held in front of a person can be picked.
+ */
+export function hitTestBox(
+  boxes: readonly FrameBox[],
+  x: number,
+  y: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  content: Rect,
+  accept: (box: FrameBox) => boolean = () => true
+): FrameBox | null {
+  if (!(sourceWidth > 0) || !(sourceHeight > 0) || content.width <= 0 || content.height <= 0) return null;
+  let best: FrameBox | null = null;
+  let bestArea = Infinity;
+  for (const box of boxes) {
+    if (!accept(box)) continue;
+    const rect = sourceBoxToDisplay(box, sourceWidth, sourceHeight, content);
+    if (x < rect.x || x > rect.x + rect.width || y < rect.y || y > rect.y + rect.height) continue;
+    const area = rect.width * rect.height;
+    if (area < bestArea) {
+      best = box;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
+/**
  * Map a live-camera box [x1, y1, x2, y2] in original-frame pixels (width x height)
  * into the displayed content rect of the preview JPEG. The preview is a
  * proportional downscale, so the content rect already has the source aspect.
