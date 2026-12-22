@@ -248,3 +248,21 @@ def test_full_file_job_exports_causal_forecasts_through_api(artifact, monkeypatc
         assert [r["frame_id"] for r in records[1:-1]] == [0, 5, 10, 15]
         assert all(r["artifact_purpose"] == "test_fixture" for r in records[1:-1])
         assert any(f["state"] == "forecast" for r in records[1:-1] for f in r["forecasts"])
+
+
+def test_tracks_json_records_resolved_model_id_version_and_sha(artifact, monkeypatch, tmp_path):
+    """DIP-69: the job result names the exact artifact next to model_id."""
+    from src.vision.pipeline import run_pipeline
+    engine = loaded(artifact)
+    monkeypatch.setattr("src.vision.anticipation.load_gru", lambda *a, **k: engine)
+    fake_vision(monkeypatch)
+    path = tmp_path / "model.avi"
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (200, 100))
+    for _ in range(6): writer.write(np.zeros((100, 200, 3), np.uint8))
+    writer.release()
+    _, settings, manifest = artifact
+    result = run_pipeline(path, tmp_path / "out", {**settings, "classes": ["person", "backpack"]})
+    anticipation = json.loads(json.dumps(result))["anticipation"]  # as written to tracks.json
+    assert anticipation["model_id"] == "fixture"
+    assert anticipation["model_version"] == manifest.model_version
+    assert anticipation["weights_sha256"] == manifest.weights_sha256

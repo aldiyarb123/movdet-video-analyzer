@@ -200,6 +200,7 @@ def track_video(
     }
     if anticipator is not None:
         result["anticipation"] = {"model_version": anticipator.loaded.manifest.model_version,
+                                  "weights_sha256": anticipator.loaded.manifest.weights_sha256,
                                   "forecast_frames": forecast_frames, "device": anticipator.loaded.device}
     return result
 
