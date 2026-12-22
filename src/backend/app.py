@@ -28,6 +28,8 @@ from .camera_models import load_camera_sources
 from .cameras import CameraManager
 from .alert_api import alert_router
 from .alerts import AlertStore, AlertStorageError
+from .model_api import model_router
+from .model_registry import active_model_id, resolved_model, resolve_settings
 from src.vision.anticipation import preflight
 from src.vision.anticipation_artifact import ArtifactError, read_artifact, MODEL_ID
 
@@ -88,6 +90,7 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
     app.state.alerts = alerts
     app.include_router(camera_router(cameras, settings))
     app.include_router(alert_router(alerts))
+    app.include_router(model_router(settings))
 
     @app.exception_handler(AlertStorageError)
     async def alert_storage_error(_request, _exc):
@@ -114,6 +117,10 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
     def anticipation_models() -> dict:
         """Installed artifact metadata, without private paths or eager weight loading."""
         root = settings.anticipation_models_root
+        try:
+            active = active_model_id(root)
+        except ArtifactError:
+            active = None
         entries = []
         for path in sorted(root.iterdir()) if root.is_dir() else []:
             if len(entries) >= 32:
@@ -122,12 +129,13 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
                 continue
             try:
                 _, manifest = read_artifact(root, path.name)
-                entries.append({"model_id": path.name, "state": "metadata_valid",
+                entries.append({"model_id": path.name, "state": "metadata_valid", "active": path.name == active,
                                 "model_version": manifest.model_version, "schema_version": manifest.schema_version,
                                 "horizons_s": manifest.horizons_s, "score_kind": "softmax_score_not_verified_probability"})
             except ArtifactError as exc:
-                entries.append({"model_id": path.name, "state": "unavailable", "error_code": exc.code})
-        return {"models": entries, "state": "available" if any(e["state"] == "metadata_valid" for e in entries) else "model_unavailable"}
+                entries.append({"model_id": path.name, "state": "unavailable", "error_code": exc.code,
+                                "active": path.name == active})
+        return {"models": entries, "active_model_id": active, "state": "available" if any(e["state"] == "metadata_valid" for e in entries) else "model_unavailable"}
 
     @app.post("/api/jobs", response_model=Job, status_code=201, tags=["jobs"],
               responses={413: {"description": "File too large"}, 415: {"description": "Unsupported file type"},
@@ -145,7 +153,9 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
         if analysis.features.enabled and settings.processor == "stub":
             raise HTTPException(422, "Feature extraction requires MOVDET_PROCESSOR=pipeline.")
         try:
-            await asyncio.to_thread(preflight, settings.anticipation_models_root, analysis.model_dump())
+            # DIP-69: resolve the active model once; the job keeps this ID after later activations.
+            analysis = await asyncio.to_thread(resolve_settings, settings.anticipation_models_root, analysis)
+            manifest = await asyncio.to_thread(preflight, settings.anticipation_models_root, analysis.model_dump())
         except ArtifactError as exc:
             raise HTTPException(503, {"code": exc.code, "message": str(exc)}) from None
 
@@ -172,7 +182,7 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
         except ValueError as exc:
             tmp_path.unlink(missing_ok=True)
             raise HTTPException(422, str(exc))
-        return manager.create(tmp_path, filename, analysis)
+        return manager.create(tmp_path, filename, analysis, anticipation_model=resolved_model(analysis, manifest))
 
     @app.get("/api/jobs", response_model=JobList, tags=["jobs"])
     def list_jobs() -> JobList:

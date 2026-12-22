@@ -1139,27 +1139,6 @@
         }
       }
     },
-    "/api/health": {
-      "get": {
-        "tags": [
-          "system"
-        ],
-        "summary": "Health",
-        "operationId": "health_api_health_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Health"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/anticipation/models": {
       "get": {
         "tags": [
@@ -1177,6 +1156,204 @@
                   "additionalProperties": true,
                   "type": "object",
                   "title": "Response Anticipation Models Api Anticipation Models Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Upload Model",
+        "description": "Install a new artifact after the full compatibility check. It is NOT activated.",
+        "operationId": "upload_model_api_anticipation_models_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_model_api_anticipation_models_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Upload Model Api Anticipation Models Post"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "model_exists or no_previous_model"
+          },
+          "413": {
+            "description": "manifest.json > 256 KiB or weights.pt > 64 MiB (artifact_too_large)"
+          },
+          "422": {
+            "description": "Incompatible artifact: incompatible_feature_contract, incompatible_class_order, incompatible_horizons, invalid_manifest, untrained_artifact, weights_hash_mismatch, artifact_changed, invalid_model_id"
+          },
+          "503": {
+            "description": "registry.json cannot be read (registry_unavailable)"
+          }
+        }
+      }
+    },
+    "/api/anticipation/models/active": {
+      "get": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Active Model",
+        "description": "The active model, or {\"active\": null, \"state\": \"model_unavailable\"}.",
+        "operationId": "active_model_api_anticipation_models_active_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Active Model Api Anticipation Models Active Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "registry.json cannot be read (registry_unavailable)"
+          }
+        }
+      }
+    },
+    "/api/anticipation/models/history": {
+      "get": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Activation History",
+        "operationId": "activation_history_api_anticipation_models_history_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Activation History Api Anticipation Models History Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "registry.json cannot be read (registry_unavailable)"
+          }
+        }
+      }
+    },
+    "/api/anticipation/models/rollback": {
+      "post": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Rollback Model",
+        "description": "Re-activate the previous distinct model from history after validating it again.",
+        "operationId": "rollback_model_api_anticipation_models_rollback_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Rollback Model Api Anticipation Models Rollback Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Model is not installed (model_not_found)"
+          },
+          "409": {
+            "description": "model_exists or no_previous_model"
+          },
+          "422": {
+            "description": "Incompatible artifact: incompatible_feature_contract, incompatible_class_order, incompatible_horizons, invalid_manifest, untrained_artifact, weights_hash_mismatch, artifact_changed, invalid_model_id"
+          },
+          "503": {
+            "description": "registry.json cannot be read (registry_unavailable)"
+          }
+        }
+      }
+    },
+    "/api/anticipation/models/{model_id}/activate": {
+      "post": {
+        "tags": [
+          "anticipation"
+        ],
+        "summary": "Activate Model",
+        "description": "Validate again and activate. On any error the active model is unchanged.",
+        "operationId": "activate_model_api_anticipation_models__model_id__activate_post",
+        "parameters": [
+          {
+            "name": "model_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Model Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Activate Model Api Anticipation Models  Model Id  Activate Post"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Model is not installed (model_not_found)"
+          },
+          "422": {
+            "description": "Incompatible artifact: incompatible_feature_contract, incompatible_class_order, incompatible_horizons, invalid_manifest, untrained_artifact, weights_hash_mismatch, artifact_changed, invalid_model_id"
+          },
+          "503": {
+            "description": "registry.json cannot be read (registry_unavailable)"
+          }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "tags": [
+          "system"
+        ],
+        "summary": "Health",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
                 }
               }
             }
@@ -2025,12 +2202,19 @@
             "default": false
           },
           "model_id": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model Id",
-            "default": "action-gru-v1"
+            "description": "Installed model ID; null = the active model (DIP-69)"
           },
           "device": {
             "type": "string",
@@ -2055,7 +2239,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "AnticipationSettings",
-        "description": "DIP-58: only installed model IDs; no client-supplied paths or test weights."
+        "description": "DIP-58: only installed model IDs; no client-supplied paths or test weights.\n\nDIP-69: model_id=None uses the registry's active model, resolved once when the job or camera\nsession starts (falls back to action-gru-v1 when no model has been activated)."
       },
       "Body_create_job_api_jobs_post": {
         "properties": {
@@ -2082,6 +2266,37 @@
           "video"
         ],
         "title": "Body_create_job_api_jobs_post"
+      },
+      "Body_upload_model_api_anticipation_models_post": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Model Id"
+          },
+          "manifest": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Manifest",
+            "description": "manifest.json"
+          },
+          "weights": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Weights",
+            "description": "weights.pt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "manifest",
+          "weights"
+        ],
+        "title": "Body_upload_model_api_anticipation_models_post"
       },
       "CameraList": {
         "properties": {
@@ -2410,6 +2625,16 @@
           },
           "metrics": {
             "$ref": "#/components/schemas/CameraMetrics"
+          },
+          "anticipation_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResolvedModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2826,6 +3051,16 @@
                 "type": "null"
               }
             ]
+          },
+          "anticipation_model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResolvedModel"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2916,6 +3151,30 @@
         "type": "object",
         "title": "MotionSettings",
         "description": "ADR-0003: moving = centre travels at least `min_displacement_px` within `window_frames`."
+      },
+      "ResolvedModel": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "title": "Model Id"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "weights_sha256": {
+            "type": "string",
+            "title": "Weights Sha256"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "model_version",
+          "weights_sha256"
+        ],
+        "title": "ResolvedModel",
+        "description": "DIP-69: the GRU artifact a job/camera session was started with."
       },
       "Track": {
         "properties": {
