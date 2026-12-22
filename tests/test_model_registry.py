@@ -322,3 +322,15 @@ def test_camera_session_without_model_id_records_active_model(tmp_path, monkeypa
         assert snapshot.anticipation_model.model_version == "a-1"
     finally:
         manager.shutdown()
+
+
+def test_history_endpoint_lists_activations_in_order_without_paths(env):
+    client, root = env
+    assert client.get("/api/anticipation/models/history").json() == {"history": []}
+    upload(client, "model-a", trained("a-1"))
+    client.post("/api/anticipation/models/model-a/activate")
+    response = client.get("/api/anticipation/models/history")
+    assert response.status_code == 200 and str(root) not in response.text
+    (entry,) = response.json()["history"]
+    assert set(entry) == {"model_id", "model_version", "weights_sha256", "activated_at", "action"}
+    assert entry["model_id"] == "model-a" and entry["model_version"] == "a-1" and entry["action"] == "activate"
