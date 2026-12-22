@@ -15,6 +15,7 @@ Documentation and data contracts for the Action Anticipation component.
 - [Forecast log, evidence review and UX check](dip-62.md)
 
 - [Usability test: forecast log](usability-test.md)
+- [Search-time study: basic player vs MotionScope](search-time-study.md)
 - [Defense scenario](defense-scenario.md)
 
 ## Data Schemas
