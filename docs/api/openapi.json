@@ -1340,6 +1340,288 @@
         }
       }
     },
+    "/api/jobs/{job_id}/annotations": {
+      "put": {
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Put Annotations",
+        "description": "Store the exported DIP-50 label file for this job (replaces the previous one atomically).",
+        "operationId": "put_annotations_api_jobs__job_id__annotations_put",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Put Annotations Api Jobs  Job Id  Annotations Put"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "409": {
+            "description": "Job is not finished"
+          },
+          "413": {
+            "description": "Label file larger than 2 MiB"
+          },
+          "422": {
+            "description": "Invalid label file or track IDs not in this job"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "annotations"
+        ],
+        "summary": "Get Annotations",
+        "description": "The stored label file, or 404 with code annotations_not_found.",
+        "operationId": "get_annotations_api_jobs__job_id__annotations_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Annotations Api Jobs  Job Id  Annotations Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "409": {
+            "description": "Job is not finished"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/jobs/{job_id}/object-events": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Object Events",
+        "description": "Touches, pickups and handovers of one object/class in [start_s, end_s] (inclusive).\n\nThe interval applies to ``time_s``: contact_s for annotations, start_s for touches and the\nforecast time for alerts. Forecasts are never presented as observed events.",
+        "operationId": "object_events_api_jobs__job_id__object_events_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          },
+          {
+            "name": "object_class",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "laptop",
+                    "backpack",
+                    "suitcase"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Class"
+            }
+          },
+          {
+            "name": "object_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object Id"
+            }
+          },
+          {
+            "name": "start_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start S"
+            }
+          },
+          {
+            "name": "end_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End S"
+            }
+          },
+          {
+            "name": "kinds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated subset of touch,pickup,handover",
+              "default": "touch,pickup,handover",
+              "title": "Kinds"
+            },
+            "description": "Comma-separated subset of touch,pickup,handover"
+          },
+          {
+            "name": "sources",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated subset of annotation,alert,contact",
+              "default": "annotation,alert,contact",
+              "title": "Sources"
+            },
+            "description": "Comma-separated subset of annotation,alert,contact"
+          },
+          {
+            "name": "include_unreviewed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Also return annotations that are not confirmed",
+              "default": false,
+              "title": "Include Unreviewed"
+            },
+            "description": "Also return annotations that are not confirmed"
+          },
+          {
+            "name": "touch_max_distance",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 0.5,
+              "minimum": 0,
+              "default": 0.02,
+              "title": "Touch Max Distance"
+            }
+          },
+          {
+            "name": "touch_min_samples",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 3,
+              "title": "Touch Min Samples"
+            }
+          },
+          {
+            "name": "touch_max_gap_samples",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 0,
+              "default": 2,
+              "title": "Touch Max Gap Samples"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectEventResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found"
+          },
+          "409": {
+            "description": "Job is not finished"
+          },
+          "422": {
+            "description": "Invalid query"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -2799,6 +3081,33 @@
         ],
         "title": "ClipInfo"
       },
+      "ClipReference": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State",
+            "description": "DIP-60 clip state: pending, encoding, ready, partial, failed, interrupted, missing"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "GET URL of the evidence clip once ready/partial, otherwise null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "url"
+        ],
+        "title": "ClipReference"
+      },
       "Confirmation": {
         "properties": {
           "status": {
@@ -2892,6 +3201,161 @@
           "reviewer"
         ],
         "title": "ConfirmationUpdate"
+      },
+      "EventCounts": {
+        "properties": {
+          "by_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Kind"
+          },
+          "by_source": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "by_kind",
+          "by_source"
+        ],
+        "title": "EventCounts"
+      },
+      "EventObject": {
+        "properties": {
+          "object_id": {
+            "type": "integer",
+            "title": "Object Id",
+            "description": "Tracker ID of the object in this job"
+          },
+          "object_class": {
+            "type": "string",
+            "enum": [
+              "laptop",
+              "backpack",
+              "suitcase"
+            ],
+            "title": "Object Class"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_id",
+          "object_class"
+        ],
+        "title": "EventObject"
+      },
+      "EventQuery": {
+        "properties": {
+          "object_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "laptop",
+                  "backpack",
+                  "suitcase"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Class"
+          },
+          "object_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "start_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start S"
+          },
+          "end_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End S"
+          },
+          "kinds": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "touch",
+                "pickup",
+                "handover"
+              ]
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "sources": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "annotation",
+                "alert",
+                "contact"
+              ]
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "include_unreviewed": {
+            "type": "boolean",
+            "title": "Include Unreviewed"
+          },
+          "touch_max_distance": {
+            "type": "number",
+            "title": "Touch Max Distance"
+          },
+          "touch_min_samples": {
+            "type": "integer",
+            "title": "Touch Min Samples"
+          },
+          "touch_max_gap_samples": {
+            "type": "integer",
+            "title": "Touch Max Gap Samples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "object_class",
+          "object_id",
+          "start_s",
+          "end_s",
+          "kinds",
+          "sources",
+          "include_unreviewed",
+          "touch_max_distance",
+          "touch_min_samples",
+          "touch_max_gap_samples"
+        ],
+        "title": "EventQuery"
       },
       "FeatureSettings": {
         "properties": {
@@ -3151,6 +3615,304 @@
         "type": "object",
         "title": "MotionSettings",
         "description": "ADR-0003: moving = centre travels at least `min_displacement_px` within `window_frames`."
+      },
+      "ObjectEvent": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "touch",
+              "pickup",
+              "handover"
+            ],
+            "title": "Kind"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "annotation",
+              "alert",
+              "contact"
+            ],
+            "title": "Source"
+          },
+          "review_state": {
+            "type": "string",
+            "title": "Review State",
+            "description": "annotation: confirmed | ambiguous | review_required | review_pending; alert: unreviewed | confirmed | rejected | uncertain; contact: detected"
+          },
+          "object": {
+            "$ref": "#/components/schemas/EventObject"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/Participant"
+            },
+            "type": "array",
+            "title": "Participants"
+          },
+          "time_s": {
+            "type": "number",
+            "title": "Time S",
+            "description": "Source time used by the interval rule: contact_s for annotations, start_s for touches, predicted_window.from_s for alerts"
+          },
+          "start_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start S",
+            "description": "annotation: first (giver) contact; touch: first contact sample"
+          },
+          "contact_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact S",
+            "description": "pickup: first contact; handover: receiver's first contact; touch: = start_s; always null for alerts (forecasts)"
+          },
+          "end_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End S",
+            "description": "annotation: completion time; touch: last contact sample"
+          },
+          "start_frame_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Frame Id"
+          },
+          "end_frame_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Frame Id"
+          },
+          "predicted_window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PredictedWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "alerts only"
+          },
+          "model_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Score",
+            "description": "alerts only; a softmax model score, NOT a probability"
+          },
+          "score_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "softmax_score_not_verified_probability"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Kind"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "alert_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClipReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "alerts with recorded evidence; otherwise null"
+          },
+          "viewer_url": {
+            "type": "string",
+            "title": "Viewer Url",
+            "description": "UI route opening the job viewer at time_s"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "job_id",
+          "kind",
+          "source",
+          "review_state",
+          "object",
+          "participants",
+          "time_s",
+          "start_s",
+          "contact_s",
+          "end_s",
+          "viewer_url"
+        ],
+        "title": "ObjectEvent"
+      },
+      "ObjectEventResponse": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "query": {
+            "$ref": "#/components/schemas/EventQuery"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectEvent"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/EventCounts"
+          },
+          "sources_available": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Sources Available"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "query",
+          "events",
+          "counts",
+          "sources_available",
+          "notes"
+        ],
+        "title": "ObjectEventResponse"
+      },
+      "Participant": {
+        "properties": {
+          "person_id": {
+            "type": "integer",
+            "title": "Person Id",
+            "description": "Tracker ID of the person in this job"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "actor",
+                  "giver",
+                  "receiver"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role",
+            "description": "actor for touch/pickup; giver/receiver for handover; null when unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person_id"
+        ],
+        "title": "Participant"
+      },
+      "PredictedWindow": {
+        "properties": {
+          "from_s": {
+            "type": "number",
+            "title": "From S",
+            "description": "Source time of the forecast (first forecast of the alert)"
+          },
+          "to_s": {
+            "type": "number",
+            "title": "To S",
+            "description": "from_s + horizon_s: the event is predicted before this time"
+          },
+          "horizon_s": {
+            "type": "number",
+            "title": "Horizon S"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_s",
+          "to_s",
+          "horizon_s"
+        ],
+        "title": "PredictedWindow"
       },
       "ResolvedModel": {
         "properties": {
