@@ -4,11 +4,13 @@
 // 2. The rules of the training loader src/data/aa_labels.py (DIP-53): IDs match
 //    the file, every ID is in track_ids, time order, distinct giver/receiver.
 // 3. Checks against the job being annotated: times inside the video, tracker IDs
-//    that exist in its tracks. Errors block export; warnings do not.
+//    that exist in its tracks and, for every marked moment, whether the bound
+//    tracks exist on that frame (DIP-76). Errors block export; warnings do not.
 
 import Ajv2020, { type ErrorObject } from "ajv/dist/2020";
 import schema from "./annotation.schema.json";
-import type { LabelFile } from "./types";
+import { secondsToFrame } from "./time";
+import type { Annotation, LabelFile } from "./types";
 
 export type IssueLevel = "error" | "warning";
 
@@ -24,6 +26,49 @@ export interface ValidationContext {
   durationS?: number;
   /** Tracker IDs of the job, with their class names. */
   trackClasses?: ReadonlyMap<number, string>;
+  /** First and last frame of each tracker ID of the job (DIP-76 binding check). */
+  trackSpans?: ReadonlyMap<number, TrackSpan>;
+  /** Frame rate of the recording, needed to turn marked times into frames. */
+  fps?: number;
+}
+
+export interface TrackSpan {
+  first_frame: number;
+  last_frame: number;
+}
+
+type TimeField = "contact_time" | "receiver_contact_time" | "completion_time";
+
+const MOMENT_LABELS: Record<TimeField, string> = {
+  contact_time: "first contact",
+  receiver_contact_time: "receiver first contact",
+  completion_time: "completion",
+};
+
+/**
+ * IDs that must be visible at each marked moment: the object always; for a
+ * pickup every participant; for a handover the giver at the giver's contact,
+ * the receiver at the receiver's contact and both at completion.
+ */
+function idsAtMoments(annotation: Annotation): [TimeField, string[]][] {
+  const object = annotation.object_id ? [annotation.object_id] : [];
+  if (annotation.action === "pickup") {
+    const people = annotation.participant_ids;
+    return [
+      ["contact_time", [...object, ...people]],
+      ["completion_time", [...object, ...people]],
+    ];
+  }
+  if (annotation.action === "handover") {
+    const giver = annotation.giver_id ? [annotation.giver_id] : [];
+    const receiver = annotation.receiver_id ? [annotation.receiver_id] : [];
+    return [
+      ["contact_time", [...object, ...giver]],
+      ["receiver_contact_time", [...object, ...receiver]],
+      ["completion_time", [...object, ...giver, ...receiver]],
+    ];
+  }
+  return [];
 }
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -142,8 +187,9 @@ export function validateLabelFile(file: LabelFile, context: ValidationContext = 
     if (annotation.action === "no_event" && !annotation.notes?.trim()) {
       warning("Record the reason for the negative example in notes.");
     }
-    if (annotation.annotation_status !== "confirmed" && !annotation.notes?.trim()) {
-      warning("Explain in notes why the annotation is not confirmed.");
+    // review_required is the normal state before the independent comparison (DIP-76).
+    if (annotation.annotation_status === "ambiguous" && !annotation.notes?.trim()) {
+      warning("Explain in notes why the annotation is ambiguous.");
     }
     if (context.trackClasses) {
       const objectTracker = trackIds[annotation.object_id];
@@ -155,6 +201,25 @@ export function validateLabelFile(file: LabelFile, context: ValidationContext = 
         const tracker = trackIds[id];
         const cls = tracker === undefined ? undefined : context.trackClasses.get(tracker);
         if (cls && cls !== "person") warning(`Participant ${id} is bound to a '${cls}' track.`);
+      }
+    }
+    const spans = context.trackSpans;
+    const fps = context.fps ?? 0;
+    if (spans && fps > 0) {
+      for (const [field, ids] of idsAtMoments(annotation)) {
+        const value = annotation[field];
+        if (!isNumber(value)) continue;
+        const frame = secondsToFrame(value, fps);
+        for (const id of new Set(ids)) {
+          const tracker = trackIds[id];
+          const span = tracker === undefined ? undefined : spans.get(tracker);
+          if (span && (frame < span.first_frame || frame > span.last_frame)) {
+            warning(
+              `${id} (#${tracker}) is not tracked at ${MOMENT_LABELS[field]} (frame ${frame}; track #${tracker} spans ` +
+                `frames ${span.first_frame}–${span.last_frame}). Check the binding or a tracker ID switch.`
+            );
+          }
+        }
       }
     }
   });

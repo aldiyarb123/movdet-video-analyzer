@@ -225,3 +225,62 @@ describe("time conversion", () => {
     }
   });
 });
+
+describe("binding check at marked frames (DIP-76)", () => {
+  const file: LabelFile = {
+    ...base,
+    track_ids: { person_01: 1, person_02: 2, backpack_01: 5 },
+    annotations: [handover],
+  };
+  // handover at 30 FPS: giver contact frame 300, receiver contact frame 344, completion frame 366.
+  const warningsOf = (spans: Map<number, { first_frame: number; last_frame: number }>) =>
+    validateLabelFile(file, { fps: 30, trackSpans: spans })
+      .filter((issue) => issue.level === "warning" && issue.message.includes("is not tracked"))
+      .map((issue) => issue.message);
+
+  it("reports a receiver whose track ends before the receiver's first contact", () => {
+    const spans = new Map([
+      [1, { first_frame: 0, last_frame: 400 }],
+      [2, { first_frame: 0, last_frame: 340 }],
+      [5, { first_frame: 0, last_frame: 400 }],
+    ]);
+    expect(warningsOf(spans)).toEqual([
+      "person_02 (#2) is not tracked at receiver first contact (frame 344; track #2 spans frames 0–340). Check the binding or a tracker ID switch.",
+      "person_02 (#2) is not tracked at completion (frame 366; track #2 spans frames 0–340). Check the binding or a tracker ID switch.",
+    ]);
+  });
+
+  it("does not require the receiver at the giver's contact and accepts boundary frames", () => {
+    const spans = new Map([
+      [1, { first_frame: 300, last_frame: 366 }],
+      [2, { first_frame: 344, last_frame: 366 }],
+      [5, { first_frame: 300, last_frame: 366 }],
+    ]);
+    expect(warningsOf(spans)).toEqual([]);
+  });
+
+  it("is skipped without fps or track spans", () => {
+    const issues = validateLabelFile(file, { trackSpans: new Map([[2, { first_frame: 0, last_frame: 1 }]]) });
+    expect(issues.some((issue) => issue.message.includes("is not tracked"))).toBe(false);
+  });
+});
+
+describe("review status (DIP-76)", () => {
+  const file = (annotation: Annotation): LabelFile => ({
+    ...base,
+    track_ids: { person_01: 1, laptop_01: 3 },
+    annotations: [annotation],
+  });
+  const notesWarnings = (annotation: Annotation) =>
+    validateLabelFile(file(annotation)).filter((issue) => issue.message.startsWith("Explain in notes"));
+
+  it("treats review_required without notes as the normal unreviewed state", () => {
+    expect(notesWarnings({ ...pickup, annotation_status: "review_required" })).toEqual([]);
+  });
+
+  it("asks for a reason when an episode is ambiguous", () => {
+    expect(notesWarnings({ ...pickup, annotation_status: "ambiguous" }).map((issue) => issue.message)).toEqual([
+      "Explain in notes why the annotation is ambiguous.",
+    ]);
+  });
+});

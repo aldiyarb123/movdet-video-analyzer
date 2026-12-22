@@ -1,0 +1,125 @@
+/* DIP-76: independent label comparison */
+.comparisonSetup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+.comparisonPage .resultsCard {
+  margin-bottom: 18px;
+}
+
+.labelSlots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.labelSlot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.comparisonPlayer {
+  max-width: 900px;
+}
+
+.comparisonSummary {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+.comparisonTableWrap {
+  overflow-x: auto;
+}
+
+.comparisonTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.comparisonTable th {
+  text-align: left;
+  font-size: 12px;
+  color: #475569;
+  padding: 6px;
+  border-bottom: 2px solid #cbd5e1;
+  overflow-wrap: anywhere;
+}
+
+.comparisonTable > tbody > tr > td {
+  padding: 8px 6px;
+  vertical-align: top;
+}
+
+.comparisonTable > tbody {
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.comparisonTable > tbody.disagreeRow {
+  background: #fff7ed;
+}
+
+.comparisonTable > tbody.unmatched {
+  background: #f8fafc;
+}
+
+.comparisonTable .pairNumber {
+  font-weight: 700;
+  width: 56px;
+}
+
+.comparisonTable .frameCell {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.comparisonTable .diffCell {
+  font-weight: 700;
+}
+
+.comparisonTable .missingSide {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.comparisonTable .disagree {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.disagreementBadge {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+}
+
+.timesRow > td {
+  padding-top: 0 !important;
+}
+
+.timesTable {
+  border-collapse: collapse;
+  font-size: 13px;
+  color: #334155;
+}
+
+.timesTable td {
+  padding: 2px 14px 2px 0;
+}
+
+@media (max-width: 900px) {
+  .comparisonSetup,
+  .labelSlots {
+    grid-template-columns: 1fr;
+  }
+}

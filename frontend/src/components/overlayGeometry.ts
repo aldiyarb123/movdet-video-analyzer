@@ -53,12 +53,16 @@ export function sourceBoxToDisplay(
 }
 
 // Media times are often k/fps minus a rounding error (e.g. 0.033333 * 30 = 0.99999).
-const FRAME_EPSILON = 1e-3;
+// Containers with a millisecond timebase (MKV/WebM, many phone MP4s) store frame k
+// at round(k / fps, 3) s, up to 0.5 ms before k / fps; stored annotation times use
+// the same 1 ms rounding (api/aa/time.ts). Half a millisecond plus a margin covers
+// both and stays far below half a frame for any realistic frame rate (< 800 FPS).
+const TIME_EPSILON_S = 0.0006;
 
 /** Zero-based frame index shown at media time `time` (seconds), clamped to [0, frames-1]. */
 export function frameAtTime(time: number, fps: number, frames: number): number {
   if (!(fps > 0) || !Number.isFinite(time) || time <= 0) return 0;
-  const frame = Math.floor(time * fps + FRAME_EPSILON);
+  const frame = Math.floor((time + TIME_EPSILON_S) * fps);
   return frames > 0 ? Math.min(frame, frames - 1) : frame;
 }
 

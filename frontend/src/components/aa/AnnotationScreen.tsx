@@ -17,6 +17,8 @@ import "./AnnotationScreen.css";
 interface AnnotationScreenProps {
   jobId: string;
   onBack: () => void;
+  /** DIP-76: open the comparison of two independent label files for this job. */
+  onCompare: () => void;
 }
 
 type Loaded = { job: Job; tracks: TracksResponse };
@@ -50,7 +52,9 @@ function newAnnotation(action: AaAction, file: LabelFile, classes: ReadonlyMap<s
       completion_time: null,
       visibility: "clear",
       outcome: OUTCOMES_BY_ACTION[action][0],
-      annotation_status: "confirmed",
+      // DIP-76: confirmed means "checked against an independent label", so a new
+      // episode starts unreviewed. Imported and saved files keep their status.
+      annotation_status: "review_required",
       giver_id: null,
       receiver_id: null,
     },
@@ -83,7 +87,7 @@ function summary(annotation: Annotation): string {
   return `${annotation.action}${outcome} · ${annotation.object_id || "no object"}${status}`;
 }
 
-export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProps) {
+export default function AnnotationScreen({ jobId, onBack, onCompare }: AnnotationScreenProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -157,8 +161,13 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
   }, [file?.track_ids, trackClasses]);
 
   const context = useMemo(
-    () => ({ durationS: tracks && tracks.fps > 0 ? tracks.frames / tracks.fps : undefined, trackClasses }),
-    [tracks, trackClasses]
+    () => ({
+      durationS: tracks && tracks.fps > 0 ? tracks.frames / tracks.fps : undefined,
+      trackClasses,
+      trackSpans: trackById,
+      fps: tracks?.fps,
+    }),
+    [tracks, trackClasses, trackById]
   );
   const issues = useMemo(() => (file ? validateLabelFile(file, context) : []), [file, context]);
   const issuesByAnnotation = useMemo(() => {
@@ -384,6 +393,9 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
                 className="hiddenInput"
                 onChange={(event) => void importFile(event.target.files?.[0])}
               />
+              <button type="button" className="secondaryButton" onClick={onCompare}>
+                Compare independent labels…
+              </button>
               <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()}>
                 Discard draft
               </button>
@@ -476,6 +488,7 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
               <EpisodeEditor
                 annotation={current}
                 bindingIds={Object.keys(file.track_ids)}
+                trackIds={file.track_ids}
                 bindingClasses={bindingClasses}
                 fps={fps}
                 currentFrame={currentFrame}
