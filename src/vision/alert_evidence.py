@@ -18,6 +18,7 @@ import numpy as np
 
 from src.backend.alert_models import AlertSettings
 from src.backend.alerts import AlertStore
+from src.backend.telegram import notifier_for
 
 FPS = 10.0
 MAX_FRAMES = 310
@@ -80,8 +81,9 @@ def encode_clip(path, frames):
 
 class AlertSession:
     def __init__(self, store, policy, source_kind, run_id, source_id, *,
-                 encoder=encode_clip, _allow_test_fixture=False):
+                 encoder=encode_clip, notifier=None, _allow_test_fixture=False):
         self.store = store
+        self.notifier = notifier  # DIP-73: optional Telegram delivery for NEW alerts
         self.policy = policy if isinstance(policy, AlertSettings) else AlertSettings.model_validate(policy)
         self.source_kind, self.run_id, self.source_id = source_kind, run_id, source_id
         self.encoder, self._allow_test_fixture = encoder, _allow_test_fixture
@@ -102,7 +104,7 @@ class AlertSession:
             return None
         if root is None or not settings.get("anticipation", {}).get("enabled"):
             raise ValueError("Persistent alerts require a configured store and anticipation")
-        return cls(AlertStore(root), policy, source_kind, run_id, source_id)
+        return cls(AlertStore(root), policy, source_kind, run_id, source_id, notifier=notifier_for(root))
 
     def _drain(self):
         remaining = []
@@ -167,6 +169,8 @@ class AlertSession:
             if result is not None:
                 changes.append(result)
         ids = [r["alert"]["id"] for r in changes]
+        if self.notifier is not None:
+            self._notify([r["alert"] for r in changes if r["created"]], image, jpeg)
         if not self.policy.save_clips:
             return ids
         if timestamp_s - self._last_sample < 1 / FPS - 1e-9 and not changes:
@@ -219,6 +223,17 @@ class AlertSession:
             elif timestamp_s >= pending["end"] - 1e-9:
                 self._finish(alert_id)
         return ids
+
+    def _notify(self, created, image, jpeg):
+        """Queue one delivery per new alert; merged forecasts never notify again."""
+        if not created:
+            return
+        frame = jpeg if jpeg is not None else (image.copy() if isinstance(image, np.ndarray) else None)
+        for alert in created:
+            try:
+                self.notifier.submit(alert, frame)
+            except Exception:
+                pass  # notification must never break alert creation or video processing
 
     def close(self, reason="source_ended"):
         if self._closed:

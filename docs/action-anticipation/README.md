@@ -13,6 +13,7 @@ Documentation and data contracts for the Action Anticipation component.
 - [Model upload, activation and rollback API](dip-69.md)
 - [Persistent alerts, history and evidence API](dip-60.md)
 - [Forecast log, evidence review and UX check](dip-62.md)
+- [Telegram alerts with frame and alert link](dip-73.md)
 - [Usability test: forecast log](usability-test.md)
 - [Defense scenario](defense-scenario.md)
 
