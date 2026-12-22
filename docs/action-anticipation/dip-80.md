@@ -114,6 +114,11 @@ The command runs for about 10 s and writes:
 
 The exit code is 1 if any automated control has `passed: false`.
 
+Regenerating merges by scenario. Automated entries are always replaced from the new run. A
+manual entry already in `dip-63-controls.json` is kept as it is when its `passed` is `true`/`false`
+or its `observed` is filled in. It is only recreated with `passed: null` when it is missing or
+still empty (`""` or `not run (manual)`).
+
 Options:
 
 - `--no-evidence` leaves `docs/evidence/` untouched;

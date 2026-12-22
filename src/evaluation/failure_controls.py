@@ -623,6 +623,10 @@ MANUAL = [
 ]
 
 
+NOT_RUN = "not run (manual)"
+EMPTY_OBSERVED = {"", NOT_RUN, "NOT RUN YET"}  # NOT RUN YET: the pre-DIP-80 placeholders
+
+
 # --------------------------------------------------------------------------- run + report
 def git_state():
     def git(*args):
@@ -645,7 +649,7 @@ def run_all(*, run_existing_tests=True, command=COMMAND) -> dict:
         records = [camera_disconnect(evidence), corrupt_input(evidence, work), low_fps(evidence, work),
                    queue_overflow(evidence), unaffected_service(evidence, work),
                    feature_cache(evidence, run_tests=run_existing_tests)]
-    records += [{**item, "observed": "not run (manual)", "passed": None,
+    records += [{**item, "observed": NOT_RUN, "passed": None,
                  "evidence": {**evidence, "test": "manual", "command": "manual, see instructions"}}
                 for item in MANUAL]
     return {"run_id": run_id, "git_commit": commit, "git_dirty": dirty, "command": command,
@@ -685,16 +689,20 @@ def report_md(run: dict) -> str:
     for r in records:
         keys = KEY_MEASUREMENTS.get(r["scenario"])
         measured = ("; ".join(f"{k}={_fmt(r['measurements'].get(k))}" for k in keys) if keys
-                    else r["observed"])
-        lines.append(f"| {_cell(r['scenario'])} | {_cell(r['injected_fault'])} | {_status(r['passed'])} | "
+                    else r.get("observed", ""))
+        lines.append(f"| {_cell(r['scenario'])} | {_cell(r.get('injected_fault', ''))} | {_status(r.get('passed'))} | "
                      f"{_cell(measured)} | {_cell(r.get('recovery', r.get('instructions', '')))} |")
     lines += ["", "`passed` is computed from the checks below; NOT RUN marks manual items (`passed: null`).", ""]
     for r in records:
-        lines += [f"## {r['scenario']}", "", f"- Kind: {r['kind']}", f"- Injected fault: {r['injected_fault']}",
-                  f"- Expected: {r['expected']}", f"- Result: **{_status(r['passed'])}**"]
+        evidence = r.get("evidence")
+        lines += [f"## {r['scenario']}", "", f"- Kind: {r.get('kind', 'manual')}",
+                  f"- Injected fault: {r.get('injected_fault', '')}",
+                  f"- Expected: {r.get('expected', '')}", f"- Result: **{_status(r.get('passed'))}**"]
+        if not r.get("checks"):
+            lines += [f"- Observed: {r.get('observed', '')}"]
         if r.get("instructions"):
             lines += [f"- Instructions: {r['instructions']}"]
-        lines += [f"- Evidence: `{r['evidence']['test']}`", ""]
+        lines += [f"- Evidence: `{evidence.get('test', '') if isinstance(evidence, dict) else evidence}`", ""]
         if r.get("checks"):
             lines += ["| Check | Expected | Observed | Result |", "|---|---|---|---|"]
             lines += [f"| {c['check']} | {_cell(c['expected'])} | {_cell(_fmt(c['observed']))} | "
@@ -703,9 +711,25 @@ def report_md(run: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def recorded(entry: dict | None) -> bool:
+    """A manual entry someone has filled in: a real verdict or a non-empty observation."""
+    if not entry:
+        return False
+    observed = entry.get("observed")
+    return entry.get("passed") is True or entry.get("passed") is False or (
+        observed is not None and str(observed).strip() not in EMPTY_OBSERVED)
+
+
+def merge_manual(records: list[dict], previous: list[dict]) -> list[dict]:
+    """Automated entries come from this run; recorded manual entries are kept as they are."""
+    manual = {item["scenario"] for item in MANUAL}
+    kept = {e.get("scenario"): e for e in previous if isinstance(e, dict) and e.get("scenario") in manual}
+    return [kept[r["scenario"]] if r["scenario"] in manual and recorded(kept.get(r["scenario"])) else r
+            for r in records]
+
+
 def write_outputs(run: dict, out_dir: Path | None, evidence_dir: Path | None) -> list[Path]:
     written = []
-    text = json.dumps(run["records"], indent=2, default=str) + "\n"
     if out_dir is not None:
         target = Path(out_dir) / run["run_id"]
         target.mkdir(parents=True, exist_ok=True)
@@ -715,7 +739,13 @@ def write_outputs(run: dict, out_dir: Path | None, evidence_dir: Path | None) ->
     if evidence_dir is not None:
         evidence_dir = Path(evidence_dir)
         evidence_dir.mkdir(parents=True, exist_ok=True)
-        (evidence_dir / "dip-63-controls.json").write_text(text, encoding="utf-8")
+        controls = evidence_dir / "dip-63-controls.json"
+        try:
+            previous = json.loads(controls.read_text(encoding="utf-8")) if controls.is_file() else []
+        except ValueError:
+            raise SystemExit(f"{controls} is not valid JSON; fix it so recorded manual results are not lost")
+        run = {**run, "records": merge_manual(run["records"], previous if isinstance(previous, list) else [])}
+        controls.write_text(json.dumps(run["records"], indent=2, default=str) + "\n", encoding="utf-8")
         (evidence_dir / "dip-80-failure-recovery.md").write_text(report_md(run), encoding="utf-8")
         written += [evidence_dir / "dip-63-controls.json", evidence_dir / "dip-80-failure-recovery.md"]
     return written

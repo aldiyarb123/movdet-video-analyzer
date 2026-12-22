@@ -239,3 +239,34 @@ def test_aa_final_reads_the_generated_json(suite, pipeline):
     report = (out / "report.md").read_text()
     assert "- PASS camera disconnect during live processing:" in report
     assert "- NOT RUN person crossing / ID switch:" in report and "- FAIL " not in report
+
+
+def test_regenerating_keeps_recorded_manual_results(tmp_path):
+    """Automated entries are replaced; filled manual entries survive; empty ones are recreated."""
+    old_auto = {"scenario": "low FPS input", "expected": "old", "observed": "old run", "passed": False,
+                "evidence": "old"}
+    unplug = {"scenario": "physical webcam unplug (manual)", "expected": "e", "observed": "reconnected after 3 s",
+              "passed": None, "evidence": "MacBook, 2026-12-20"}  # observed filled, verdict still open
+    rtsp = {"scenario": "network RTSP outage (manual)", "expected": "e", "observed": "", "passed": False,
+            "evidence": "lab"}  # an explicit verdict counts as recorded
+    idswitch = {"scenario": "person crossing / ID switch", "expected": "e", "observed": "not run (manual)",
+                "passed": None, "evidence": "x"}  # still empty -> recreated
+    (tmp_path / "dip-63-controls.json").write_text(json.dumps([old_auto, unplug, rtsp, idswitch]))
+    auto = fc.record("low FPS input", "f", "e", [fc.check("c", "x", 1, True)], {}, "r", "t", {})
+    run = {"run_id": "r", "git_commit": "c", "git_dirty": False, "command": "cmd", "duration_s": 0,
+           "records": [auto] + [{**item, "observed": fc.NOT_RUN, "passed": None, "evidence": {"test": "manual"}}
+                                for item in fc.MANUAL]}
+    fc.write_outputs(run, None, tmp_path)
+    merged = {r["scenario"]: r for r in json.loads((tmp_path / "dip-63-controls.json").read_text())}
+    assert list(merged) == [r["scenario"] for r in run["records"]]  # order and set come from the run
+    assert merged["low FPS input"] == auto
+    assert merged["physical webcam unplug (manual)"] == unplug and merged["network RTSP outage (manual)"] == rtsp
+    recreated = merged["person crossing / ID switch"]
+    assert recreated["passed"] is None and recreated["instructions"] and recreated["evidence"] == {"test": "manual"}
+    report = (tmp_path / "dip-80-failure-recovery.md").read_text()
+    assert "reconnected after 3 s" in report and "| network RTSP outage (manual) |  | FAIL |" in report
+    # A missing file or missing entries simply produce fresh manual entries.
+    (tmp_path / "dip-63-controls.json").unlink()
+    fc.write_outputs(run, None, tmp_path)
+    assert all(r["passed"] is None for r in json.loads((tmp_path / "dip-63-controls.json").read_text())
+               if r["scenario"] != "low FPS input")
