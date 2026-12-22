@@ -80,6 +80,49 @@ Existing source IDs/outputs are preserved; use a new ID for a new extraction.
 For an explicitly synthetic/public diagnostic, use a separate root with
 `--data-kind synthetic_fixture --source public`. Do not mix it with real recordings.
 
+### Check recording quality before labelling (DIP-65)
+
+Run the checker on the same feature and track exports produced for one original.
+It can also run without a track report. To check one of the backpack pilot takes:
+
+```bash
+python -m src.data.aa_recording_qc --source-id S01_R01 \
+  --features data/aa/features/S01_R01.jsonl --tracks data/aa/tracks/S01_R01.json \
+  --target-class backpack --out data/aa/qc/S01_R01.json
+```
+
+Use the same command with the matching source ID and paths for S01_R04 and
+S01_R07. Omit `--target-class` to inspect all target classes configured at extraction.
+For older track exports without an embedded source ID, pass the original
+`tracks/<source-id>.json` from the same preparation pass.
+
+- **Keep** means the extractor produced at least one ready history for a candidate
+  of the selected class **and** the cache contains the complete input window for
+  that row. The checker applies the GRU window loader’s row-count and time-span
+  checks to the same candidate. At 10 Hz with a 3 s history this takes 30 rows
+  spanning at most 3.15 s. A cropped export with a ready flag can therefore
+  receive **reshoot**. Inspect the usable source-frame ranges against the intended
+  people and moment before accepting the take. Ground truth and observable
+  future for each forecast horizon are assessed later during labelling/training.
+- Each candidate is identified by object ID, object class and ordered person
+  track IDs. The report gives sampled and ready row counts, inclusive original
+  frame/time intervals, and counts for each recorded quality flag. `ready_rows`
+  and `ready_intervals` report the extractor’s flags. `usable_rows` and
+  `usable_intervals` count only input windows reconstructible from the cache.
+  `cached_history_issues` explains the difference. A missing
+  sampled bucket, a non-ready row or changed candidate identity breaks the interval.
+  `poor_visibility` means no usable wrist for at least one participant;
+  `possible_id_switch` flags a tracking discontinuity for visual review.
+- `target_tracks` describes matching assigned tracks in the optional report.
+  `present` with zero candidates distinguishes a tracked object from a missing
+  interaction history. `absent_from_tracks` requires an export that covers the
+  class with a one-detection minimum; the physical object can still be in the video.
+  `unknown` covers missing track evidence, unknown classes or restrictive filters.
+- Either completed decision writes a private JSON report and exits 0. Invalid
+  inputs (including a partial cache or mismatched source) exit nonzero and
+  preserve prior reports. Re-running may refresh a QC report for the same take.
+  Preserve the command, report path and reviewer decision in the shot register.
+
 ## 3. Review timestamps and map annotation IDs to the actual tracks
 
 Inspect the video and the same-pass `tracks/<id>.json` and feature cache. Map the

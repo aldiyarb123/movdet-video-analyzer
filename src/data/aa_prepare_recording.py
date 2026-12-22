@@ -59,7 +59,7 @@ def prepare(video, root, source_id, session_id, split, data_kind, *, device="cpu
                              source_id=source_id, feature_settings=features, on_features=writer.write)
     for path in paths.values():
         path.parent.mkdir(parents=True, exist_ok=True)
-    paths["tracks"].write_text(json.dumps(result, indent=2) + "\n")
+    paths["tracks"].write_text(json.dumps({**result, "source_video_id": source_id}, indent=2) + "\n")
     paths["labels"].write_text(json.dumps({"source_video_id": source_id, "session_id": session_id,
                                            "reviewed": False, "track_ids": {}, "annotations": []}, indent=2) + "\n")
     paths["provenance"].write_text(json.dumps({"source_video_id": source_id, "input_path": str(video),
