@@ -230,6 +230,23 @@ export const REVIEW_STATE_LABELS: Record<string, string> = {
   detected: "detected, not reviewed",
 };
 
+/**
+ * People of an event as text. A handover always lists both participants:
+ * "giver #1 → receiver #2" when the roles are known (annotations), otherwise
+ * every person with "role unknown" (handover forecasts).
+ */
+export function participantsText(event: Pick<ObjectEvent, "kind" | "participants">): string {
+  const people = event.participants;
+  if (people.length === 0) return "no person";
+  const giver = people.find((p) => p.role === "giver");
+  const receiver = people.find((p) => p.role === "receiver");
+  if (event.kind === "handover" && giver && receiver) {
+    const others = people.filter((p) => p !== giver && p !== receiver).map((p) => `#${p.person_id}`);
+    return `giver #${giver.person_id} → receiver #${receiver.person_id}${others.length ? ` (also ${others.join(", ")})` : ""}`;
+  }
+  return people.map((p) => `#${p.person_id} ${p.role ?? "(role unknown)"}`).join(", ");
+}
+
 /** True for annotations that are not ground truth yet. */
 export function isUnconfirmedAnnotation(event: Pick<ObjectEvent, "source" | "review_state">): boolean {
   return event.source === "annotation" && event.review_state !== "confirmed";

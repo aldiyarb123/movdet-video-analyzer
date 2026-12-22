@@ -11,6 +11,7 @@ import {
   describeObjectEventError,
   formatModelScore,
   participantHighlights,
+  participantsText,
   searchObjectEvents,
   type ObjectClass,
   type ObjectEvent,
@@ -63,10 +64,6 @@ function eventTitle(event: ObjectEvent): string {
   return `${event.kind} (annotation)`;
 }
 
-function participantsText(event: ObjectEvent): string {
-  if (event.participants.length === 0) return "no person";
-  return event.participants.map((p) => `#${p.person_id}${p.role ? ` ${p.role}` : " (role unknown)"}`).join(", ");
-}
 
 function EventDetail({ event, onSeek }: { event: ObjectEvent; onSeek: (seconds: number) => void }) {
   const score = formatModelScore(event);
