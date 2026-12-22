@@ -119,3 +119,10 @@ def test_unknown_container_count_is_not_flagged_and_recorded_as_null(fake_yolo, 
     monkeypatch.setattr(frame_processing.VideoFrames, "__enter__", unknown)
     result = track_video(path, classes=CLASSES["classes"])
     assert result["frames_decoded"] == 12 and result["frames_declared"] is None
+
+
+# --------------------------------------------------------------------------- B: DIP-63 report rendering
+def test_aa_final_renders_null_controls_as_not_run():
+    from src.evaluation.aa_final import control_label
+    assert [control_label(v) for v in (True, False, None)] == ["PASS", "FAIL", "NOT RUN"]
+    assert control_label(0) == "NOT RUN"  # only real booleans count as a result
