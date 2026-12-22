@@ -1,0 +1,233 @@
+{
+  "description": "DIP-68 example responses of GET /api/jobs/{job_id}/object-events (synthetic data). Validated by tests/test_object_event_search.py.",
+  "requests": {
+    "events": "GET /api/jobs/3f9a1c2b7d4e/object-events?object_class=backpack&start_s=0&end_s=30",
+    "empty": "GET /api/jobs/3f9a1c2b7d4e/object-events?object_class=suitcase&start_s=30&end_s=40"
+  },
+  "examples": {
+    "events": {
+      "job_id": "3f9a1c2b7d4e",
+      "query": {
+        "object_class": "backpack",
+        "object_id": null,
+        "start_s": 0.0,
+        "end_s": 30.0,
+        "kinds": [
+          "touch",
+          "pickup",
+          "handover"
+        ],
+        "sources": [
+          "annotation",
+          "alert",
+          "contact"
+        ],
+        "include_unreviewed": false,
+        "touch_max_distance": 0.02,
+        "touch_min_samples": 3,
+        "touch_max_gap_samples": 2
+      },
+      "events": [
+        {
+          "event_id": "contact-3-1-150",
+          "job_id": "3f9a1c2b7d4e",
+          "kind": "touch",
+          "source": "contact",
+          "review_state": "detected",
+          "object": {
+            "object_id": 3,
+            "object_class": "backpack"
+          },
+          "participants": [
+            {
+              "person_id": 1,
+              "role": "actor"
+            }
+          ],
+          "time_s": 5.0,
+          "start_s": 5.0,
+          "contact_s": 5.0,
+          "end_s": 5.3,
+          "start_frame_id": 150,
+          "end_frame_id": 159,
+          "predicted_window": null,
+          "model_score": null,
+          "score_kind": null,
+          "model_version": null,
+          "alert_id": null,
+          "clip": null,
+          "viewer_url": "#/jobs/3f9a1c2b7d4e?t=5"
+        },
+        {
+          "event_id": "alert-d29d18bf840f52d9b5f70b195ff93362",
+          "job_id": "3f9a1c2b7d4e",
+          "kind": "pickup",
+          "source": "alert",
+          "review_state": "unreviewed",
+          "object": {
+            "object_id": 3,
+            "object_class": "backpack"
+          },
+          "participants": [
+            {
+              "person_id": 1,
+              "role": "actor"
+            }
+          ],
+          "time_s": 9.0,
+          "start_s": null,
+          "contact_s": null,
+          "end_s": null,
+          "start_frame_id": 90,
+          "end_frame_id": 90,
+          "predicted_window": {
+            "from_s": 9.0,
+            "to_s": 10.0,
+            "horizon_s": 1.0
+          },
+          "model_score": 0.8,
+          "score_kind": "softmax_score_not_verified_probability",
+          "model_version": "diagnostic-v1",
+          "alert_id": "d29d18bf840f52d9b5f70b195ff93362",
+          "clip": {
+            "state": "ready",
+            "url": "/api/alerts/d29d18bf840f52d9b5f70b195ff93362/clip"
+          },
+          "viewer_url": "#/jobs/3f9a1c2b7d4e?t=9"
+        },
+        {
+          "event_id": "annotation-1",
+          "job_id": "3f9a1c2b7d4e",
+          "kind": "handover",
+          "source": "annotation",
+          "review_state": "confirmed",
+          "object": {
+            "object_id": 3,
+            "object_class": "backpack"
+          },
+          "participants": [
+            {
+              "person_id": 1,
+              "role": "giver"
+            },
+            {
+              "person_id": 2,
+              "role": "receiver"
+            }
+          ],
+          "time_s": 11.5,
+          "start_s": 10.0,
+          "contact_s": 11.5,
+          "end_s": 12.2,
+          "start_frame_id": null,
+          "end_frame_id": null,
+          "predicted_window": null,
+          "model_score": null,
+          "score_kind": null,
+          "model_version": null,
+          "alert_id": null,
+          "clip": null,
+          "viewer_url": "#/jobs/3f9a1c2b7d4e?t=11.5"
+        },
+        {
+          "event_id": "alert-3a4a4d8aed22500aa56b23c025a639ff",
+          "job_id": "3f9a1c2b7d4e",
+          "kind": "handover",
+          "source": "alert",
+          "review_state": "unreviewed",
+          "object": {
+            "object_id": 3,
+            "object_class": "backpack"
+          },
+          "participants": [
+            {
+              "person_id": 1,
+              "role": null
+            },
+            {
+              "person_id": 2,
+              "role": null
+            }
+          ],
+          "time_s": 14.0,
+          "start_s": null,
+          "contact_s": null,
+          "end_s": null,
+          "start_frame_id": 140,
+          "end_frame_id": 140,
+          "predicted_window": {
+            "from_s": 14.0,
+            "to_s": 15.0,
+            "horizon_s": 1.0
+          },
+          "model_score": 0.8,
+          "score_kind": "softmax_score_not_verified_probability",
+          "model_version": "diagnostic-v1",
+          "alert_id": "3a4a4d8aed22500aa56b23c025a639ff",
+          "clip": null,
+          "viewer_url": "#/jobs/3f9a1c2b7d4e?t=14"
+        }
+      ],
+      "counts": {
+        "by_kind": {
+          "touch": 1,
+          "pickup": 1,
+          "handover": 2
+        },
+        "by_source": {
+          "annotation": 1,
+          "alert": 2,
+          "contact": 1
+        }
+      },
+      "sources_available": {
+        "annotation": true,
+        "alert": true,
+        "contact": true
+      },
+      "notes": []
+    },
+    "empty": {
+      "job_id": "3f9a1c2b7d4e",
+      "query": {
+        "object_class": "suitcase",
+        "object_id": null,
+        "start_s": 30.0,
+        "end_s": 40.0,
+        "kinds": [
+          "touch",
+          "pickup",
+          "handover"
+        ],
+        "sources": [
+          "annotation",
+          "alert",
+          "contact"
+        ],
+        "include_unreviewed": false,
+        "touch_max_distance": 0.02,
+        "touch_min_samples": 3,
+        "touch_max_gap_samples": 2
+      },
+      "events": [],
+      "counts": {
+        "by_kind": {
+          "touch": 0,
+          "pickup": 0,
+          "handover": 0
+        },
+        "by_source": {
+          "annotation": 0,
+          "alert": 0,
+          "contact": 0
+        }
+      },
+      "sources_available": {
+        "annotation": true,
+        "alert": true,
+        "contact": true
+      },
+      "notes": []
+    }
+  }
+}

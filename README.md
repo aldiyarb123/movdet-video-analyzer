@@ -201,6 +201,4 @@ adds opt-in file/camera forecasts with strict model validation and explicit qual
 states. A trained DIP-57 artifact is required; no trained GRU is bundled.
 [DIP-69: model registry](docs/action-anticipation/dip-69.md) installs, activates and rolls back
 compatible artifacts through `/api/anticipation/models` instead of copying them by hand.
-[DIP-73: Telegram alerts](docs/action-anticipation/dip-73.md) sends the frame and an alert-page link
-for new alerts to a configured test recipient; set `MOVDET_TELEGRAM_BOT_TOKEN` in the environment
-(see `.env.example`), never in a file.
+
