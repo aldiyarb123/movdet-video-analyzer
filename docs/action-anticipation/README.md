@@ -14,6 +14,7 @@ Documentation and data contracts for the Action Anticipation component.
 - [Persistent alerts, history and evidence API](dip-60.md)
 - [Forecast log, evidence review and UX check](dip-62.md)
 - [Frame-accurate annotation and independent-label comparison](dip-76.md)
+- [Recovery under capture, decoding and queue failures](dip-80.md)
 
 - [Usability test: forecast log](usability-test.md)
 - [Defense scenario](defense-scenario.md)
