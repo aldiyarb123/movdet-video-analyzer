@@ -61,7 +61,9 @@ describe("server store (DIP-68 PUT/GET /api/jobs/{id}/annotations)", () => {
   });
 
   it("PUTs exactly the exported label file", async () => {
-    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => json(200, { job_id: "job", annotations: 4, reviewed: true }));
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () =>
+      json(200, { job_id: "job", annotations: 4, reviewed: true })
+    );
     vi.stubGlobal("fetch", fetch);
     const file = normalizeLabelFile(FIXTURE);
     expect(await putServerLabelFile("job", file)).toEqual({ annotations: 4, reviewed: true });
