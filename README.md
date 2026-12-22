@@ -190,3 +190,5 @@ messages. Run the documented probe to measure delivery without saving footage.
 [DIP-58: GRU integration and training artifact handoff](docs/action-anticipation/dip-58.md)
 adds opt-in file/camera forecasts with strict model validation and explicit quality
 states. A trained DIP-57 artifact is required; no trained GRU is bundled.
+[DIP-69: model registry](docs/action-anticipation/dip-69.md) installs, activates and rolls back
+compatible artifacts through `/api/anticipation/models` instead of copying them by hand.

@@ -38,6 +38,11 @@ manifest.json     UTF-8 metadata, validated against motionscope-gru-v1
 weights.pt        flat float32 state_dict for ActionGRU, not a model/optimizer pickle
 ```
 
+Install an artifact through the API instead of copying it by hand: `POST /api/anticipation/models`
+validates it (feature contract, class order, SHA-256) and `POST /api/anticipation/models/{id}/activate`
+makes it the model used when `anticipation.model_id` is omitted. Rollback and the full flow are in
+[DIP-69](dip-69.md). Copying a directory into `models/anticipation/` still works for an explicit `model_id`.
+
 The formal contract is [gru-artifact.schema.json](gru-artifact.schema.json).
 [gru-manifest.example.json](gru-manifest.example.json) is deliberately marked
 `purpose=test_fixture` with synthetic normalization/provenance; it is not a trained
