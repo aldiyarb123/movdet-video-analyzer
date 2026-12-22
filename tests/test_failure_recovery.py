@@ -126,3 +126,116 @@ def test_aa_final_renders_null_controls_as_not_run():
     from src.evaluation.aa_final import control_label
     assert [control_label(v) for v in (True, False, None)] == ["PASS", "FAIL", "NOT RUN"]
     assert control_label(0) == "NOT RUN"  # only real booleans count as a result
+
+
+# --------------------------------------------------------------------------- the fault-injection suite
+from src.evaluation import aa_final, failure_controls as fc  # noqa: E402
+from test_aa_final import diagnostic_artifacts_only_in_tests, pipeline, results  # noqa: E402,F401  (fixtures + helper)
+from test_cameras import fake_worker  # noqa: E402
+
+REQUIRED = {"scenario", "expected", "observed", "passed", "evidence"}  # aa_final's contract
+EVIDENCE = {"test", "command", "run_id", "timestamp", "git_commit"}
+
+
+@pytest.fixture(scope="module")
+def suite(tmp_path_factory):
+    """One real run of every scenario; the per-scenario tests below inspect its records."""
+    run = fc.run_all(command="pytest tests/test_failure_recovery.py")
+    evidence_dir = tmp_path_factory.mktemp("evidence")
+    fc.write_outputs(run, None, evidence_dir)
+    return run, {r["scenario"]: r for r in run["records"]}, evidence_dir
+
+
+def failed_checks(record):
+    return [c for c in record["checks"] if not c["passed"]]
+
+
+def test_camera_disconnect_recovers(suite):
+    r = suite[1]["camera disconnect during live processing"]
+    assert r["passed"], failed_checks(r)
+    m = r["measurements"]
+    assert m["recovered_connection_id"] == 2 and m["old_connection_frames_after_recovery"] == 0
+    assert "reconnecting(source_unavailable)" in m["status_sequence"] and m["recovery_s"] <= 3.0
+
+
+def test_camera_disconnect_with_the_dip56_fakes():
+    """The same control with FakeCapture('reconnect') from tests/test_cameras.py."""
+    r = fc.camera_disconnect({}, worker_target=fake_worker, source_id="reconnect", min_open_failures=0)
+    assert r["passed"], failed_checks(r)
+
+
+def test_corrupt_input_is_rejected_or_failed_with_reason(suite):
+    r = suite[1]["corrupt or unsupported video"]
+    assert r["passed"], failed_checks(r)
+    m = r["measurements"]
+    assert (m["zero_length.mp4_http"], m["random_bytes.mp4_http"], m["truncated.mp4_http"]) == (400, 422, 422)
+    assert TRUNCATED.match(m["truncated.avi_error"]) and m["intact.avi_job"] == "done"
+
+
+def test_low_fps_reports_insufficient_data(suite):
+    r = suite[1]["low FPS input"]
+    assert r["passed"], failed_checks(r)
+    m = r["measurements"]
+    assert m["2fps_ready_candidates"] == 0 and set(m["2fps_forecast_states"]) == {"insufficient_data"}
+    assert m["10fps_ready_candidates"] > 0 and m["live_dropped_stale_frames"] == 0
+
+
+def test_queue_overflow_is_bounded(suite):
+    r = suite[1]["queue overflow (fast source, slow processor)"]
+    assert r["passed"], failed_checks(r)
+    m = r["measurements"]
+    assert m["dropped_capture_frames"] > 0 and m["max_latency_ms"] <= 750 and m["peak_traced_mb"] < 64
+
+
+def test_service_is_unaffected_by_failures(suite):
+    r = suite[1]["unaffected service during failures"]
+    assert r["passed"], failed_checks(r)
+    m = r["measurements"]
+    assert m["second_job"] == "done" and m["health_non_200"] == m["job_list_non_200"] == 0
+
+
+def test_carried_over_and_manual_items(suite):
+    cache = suite[1]["partial or incompatible feature cache"]
+    assert cache["passed"] is True and cache["evidence"]["test"].startswith("tests/test_aa_labels_features.py")
+    manual = [r for r in suite[0]["records"] if r["kind"] == "manual"]
+    assert {r["scenario"] for r in manual} == {"person crossing / ID switch", "physical webcam unplug (manual)",
+                                               "network RTSP outage (manual)"}
+    assert all(r["passed"] is None and r["instructions"] and not r.get("checks") for r in manual)
+
+
+def test_generated_json_has_required_fields_and_computed_passed(suite):
+    _, _, evidence_dir = suite
+    records = json.loads((evidence_dir / "dip-63-controls.json").read_text())
+    assert len(records) == 9
+    for r in records:
+        assert REQUIRED | {"kind", "injected_fault"} <= set(r) and EVIDENCE <= set(r["evidence"])
+        if r["kind"] == "manual":
+            assert r["passed"] is None and r["instructions"]
+        else:
+            assert "recovery" in r and r["checks"] and r["passed"] is all(c["passed"] for c in r["checks"])
+    text = (evidence_dir / "dip-80-failure-recovery.md").read_text()
+    assert "| Scenario | Injected fault | Result |" in text and text.count("NOT RUN") >= 3
+
+
+def test_passed_is_computed_and_a_failing_check_is_reported(tmp_path):
+    ok, bad = fc.check("a", "x", 1, True), fc.check("b", "y", 2, False)
+    assert fc.record("s", "f", "e", [ok], {}, "r", "t", {})["passed"] is True
+    failing = fc.record("s", "f", "e", [ok, bad], {"value": 2}, "r", "t", {})
+    assert failing["passed"] is False and fc.record("s", "f", "e", [], {}, "r", "t", {})["passed"] is False
+    run = {"run_id": "r", "git_commit": "c", "git_dirty": False, "command": "cmd", "duration_s": 0, "records": [failing]}
+    fc.write_outputs(run, None, tmp_path)
+    assert json.loads((tmp_path / "dip-63-controls.json").read_text())[0]["passed"] is False
+    assert "| s | f | FAIL |" in (tmp_path / "dip-80-failure-recovery.md").read_text()
+
+
+def test_aa_final_reads_the_generated_json(suite, pipeline):
+    root, cfg = pipeline
+    _, _, evidence_dir = suite
+    (root / "controls.json").write_text((evidence_dir / "dip-63-controls.json").read_text())
+    assert aa_final.main(["--config", str(cfg)]) == 0
+    out, r = results(root)
+    assert [c["scenario"] for c in r["controls"]][:2] == ["camera disconnect during live processing",
+                                                          "corrupt or unsupported video"]
+    report = (out / "report.md").read_text()
+    assert "- PASS camera disconnect during live processing:" in report
+    assert "- NOT RUN person crossing / ID switch:" in report and "- FAIL " not in report
