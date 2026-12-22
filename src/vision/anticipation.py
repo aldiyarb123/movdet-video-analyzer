@@ -99,11 +99,14 @@ def load_gru(root, model_id, settings, horizons, device="cpu", *, allow_test_fix
 
 
 def preflight(root, settings):
+    """Validate an enabled forecast request; returns the manifest (None when disabled)."""
     options = settings.get("anticipation", {})
     if options.get("enabled"):
-        _, manifest = read_artifact(root, options.get("model_id", "action-gru-v1"))
+        _, manifest = read_artifact(root, options.get("model_id") or "action-gru-v1")
         validate_runtime(manifest, settings, options.get("horizons_s", [1.0]))
         torch_device(options.get("device", "cpu"))
+        return manifest
+    return None
 
 
 class ForecastSession:
@@ -119,7 +122,7 @@ class ForecastSession:
             return None
         if not settings.get("features", {}).get("enabled") or settings.get("backend", "yolo") != "yolo":
             raise ArtifactError("incompatible_extractor", "GRU inference requires enabled YOLO pose/interaction features.")
-        return cls(load_gru(model_root, options.get("model_id", "action-gru-v1"), settings,
+        return cls(load_gru(model_root, options.get("model_id") or "action-gru-v1", settings,
                             options.get("horizons_s", [1.0]), options.get("device", "cpu")),
                    options.get("horizons_s", [1.0]))
 

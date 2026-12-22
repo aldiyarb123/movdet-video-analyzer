@@ -21,6 +21,7 @@ import cv2
 from src.vision.live_capture import CameraPipeline, CaptureLoop, put_latest
 
 from .camera_models import CameraMetrics, CameraSource, CameraStart, CameraStatus
+from .model_registry import resolve_settings, resolved_model
 from src.vision.anticipation import preflight
 from src.vision.anticipation_artifact import ArtifactError
 from src.vision.alert_evidence import AlertSession
@@ -158,8 +159,9 @@ def camera_worker(camera_id, source, options, stop, packets, events, *,
 
 class CameraSession:
     def __init__(self, source: CameraSource, request: CameraStart, *, worker_target=camera_worker,
-                 context=None, stop_timeout=4.0, model_root=None, alerts_root=None):
+                 context=None, stop_timeout=4.0, model_root=None, alerts_root=None, anticipation_model=None):
         self.id = uuid.uuid4().hex[:12]
+        self.anticipation_model = anticipation_model
         self.source, self.request = source, request
         self.stop_timeout = stop_timeout
         self._context = context or mp.get_context("spawn")
@@ -263,7 +265,8 @@ class CameraSession:
             return CameraStatus(id=self.id, source_id=self.source.id, status=self._state,
                                 connection_id=self._connection, error_code=self._error,
                                 stale=not fresh, has_frame=fresh, forced_stop=self._forced,
-                                settings=self.request, metrics=CameraMetrics(**metrics))
+                                settings=self.request, metrics=CameraMetrics(**metrics),
+                                anticipation_model=self.anticipation_model)
 
     def latest(self):
         with self._lock:
@@ -356,13 +359,17 @@ class CameraManager:
                 raise KeyError(request.source_id)
             if any(s.active for s in self._sessions.values()):
                 raise RuntimeError("Stop the active camera before starting another source")
-            preflight(self.model_root, request.settings.model_dump())
+            # DIP-69: resolve the active model once; the session keeps it after later activations.
+            settings = resolve_settings(self.model_root, request.settings)
+            request = request.model_copy(update={"settings": settings})
+            manifest = preflight(self.model_root, settings.model_dump())
             while len(self._sessions) >= self.max_history:
                 key = next(iter(self._sessions))
                 self._sessions.pop(key).stop()
             session = CameraSession(self.sources[request.source_id], request, worker_target=self.worker_target,
                                      stop_timeout=self.stop_timeout, model_root=self.model_root,
-                                     alerts_root=self.alerts_root)
+                                     alerts_root=self.alerts_root,
+                                     anticipation_model=resolved_model(settings, manifest))
             self._sessions[session.id] = session
             session.start()
             return session.snapshot()

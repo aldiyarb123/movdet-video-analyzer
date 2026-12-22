@@ -35,11 +35,16 @@ class FeatureSettings(BaseModel):
 
 
 class AnticipationSettings(BaseModel):
-    """DIP-58: only installed model IDs; no client-supplied paths or test weights."""
+    """DIP-58: only installed model IDs; no client-supplied paths or test weights.
+
+    DIP-69: model_id=None uses the registry's active model, resolved once when the job or camera
+    session starts (falls back to action-gru-v1 when no model has been activated).
+    """
 
     model_config = ConfigDict(extra="forbid")
     enabled: bool = False
-    model_id: str = Field("action-gru-v1", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    model_id: str | None = Field(None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+                                 description="Installed model ID; null = the active model (DIP-69)")
     device: Literal["cpu", "mps", "cuda:0"] = "cpu"
     horizons_s: list[float] = Field(default_factory=lambda: [1.0], min_length=1, max_length=3)
 
@@ -108,6 +113,15 @@ class JobSummary(BaseModel):
     tracks_moving: int
 
 
+class ResolvedModel(BaseModel):
+    """DIP-69: the GRU artifact a job/camera session was started with."""
+
+    model_config = ConfigDict(protected_namespaces=())
+    model_id: str
+    model_version: str
+    weights_sha256: str
+
+
 class Job(BaseModel):
     id: str
     status: JobStatus
@@ -119,6 +133,7 @@ class Job(BaseModel):
     updated_at: datetime
     settings: AnalysisSettings
     summary: JobSummary | None = None
+    anticipation_model: ResolvedModel | None = None
 
 
 class JobList(BaseModel):
