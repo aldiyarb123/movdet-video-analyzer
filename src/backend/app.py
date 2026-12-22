@@ -29,7 +29,9 @@ from .cameras import CameraManager
 from .alert_api import alert_router
 from .alerts import AlertStore, AlertStorageError
 from .model_api import model_router
-
+from .notification_api import notification_router
+from .telegram import TelegramNotifier, register_notifier, unregister_notifier
+from .object_event_api import object_event_router
 from .model_registry import active_model_id, resolved_model, resolve_settings
 from src.vision.anticipation import preflight
 from src.vision.anticipation_artifact import ArtifactError, read_artifact, MODEL_ID
@@ -99,6 +101,7 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
     app.include_router(camera_router(cameras, settings))
     app.include_router(alert_router(alerts))
     app.include_router(model_router(settings))
+    app.include_router(notification_router(telegram))
     app.include_router(object_event_router(manager, alerts))
 
     @app.exception_handler(AlertStorageError)
