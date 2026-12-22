@@ -1,0 +1,240 @@
+/* DIP-74: object-event timeline */
+.objectEvents {
+  margin-top: 22px;
+}
+
+.objectEventForm {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.objectEventForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.objectEventForm input,
+.objectEventForm select {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: normal;
+  min-width: 0;
+}
+
+.inlineField {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.inlineField input {
+  flex: 1;
+}
+
+.objectEventFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.objectEventFilters fieldset {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin: 0;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.objectEventFilters legend {
+  font-size: 12px;
+  color: #475569;
+}
+
+.eventTimeline {
+  margin: 12px 0 6px;
+}
+
+.eventLane {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.laneLabel {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.laneLabel .hint {
+  font-size: 11px;
+  margin: 0;
+}
+
+.laneTrack {
+  position: relative;
+  height: 30px;
+  background: #f1f5f9;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.laneTrack.unavailable {
+  background: repeating-linear-gradient(45deg, #f8fafc, #f8fafc 6px, #e2e8f0 6px, #e2e8f0 12px);
+}
+
+.laneRange {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #e0f2fe;
+}
+
+.laneCursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #0f172a;
+  pointer-events: none;
+}
+
+.laneEvent {
+  position: absolute;
+  top: 5px;
+  height: 20px;
+  min-width: 8px;
+  padding: 0;
+  border: 2px solid #15803d;
+  border-radius: 4px;
+  background: #22c55e;
+  cursor: pointer;
+}
+
+.laneEvent.kind-handover {
+  border-color: #be123c;
+  background: #fb7185;
+}
+
+.laneEvent.kind-pickup {
+  border-color: #c2410c;
+  background: #fb923c;
+}
+
+/* Forecasts: hatched, dashed outline — a prediction, not an observed span. */
+.laneEvent.prediction {
+  border-style: dashed;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.9) 4px, transparent 4px, transparent 8px);
+  background-color: #fde68a;
+}
+
+.laneEvent.unconfirmed {
+  border-style: dotted;
+  opacity: 0.7;
+}
+
+.laneEvent.selected {
+  outline: 3px solid #38bdf8;
+  outline-offset: 1px;
+  z-index: 2;
+}
+
+.contactTick {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1px;
+  background: #0f172a;
+}
+
+.timelineScale {
+  display: flex;
+  justify-content: space-between;
+  margin-left: 190px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.timelineLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.legendSwatch {
+  display: inline-block;
+  width: 22px;
+  height: 12px;
+  border-radius: 3px;
+  border: 2px solid #15803d;
+  background: #22c55e;
+  vertical-align: middle;
+}
+
+.legendSwatch.prediction {
+  border: 2px dashed #b45309;
+  background: repeating-linear-gradient(135deg, #ffffff, #ffffff 3px, #fde68a 3px, #fde68a 6px);
+}
+
+.legendSwatch.unconfirmed {
+  border-style: dotted;
+  opacity: 0.7;
+}
+
+.objectEventNotes {
+  margin: 4px 0 10px;
+  padding-left: 18px;
+}
+
+.eventDetail {
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #22c55e;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+
+.eventDetail.source-alert {
+  border-left-style: dashed;
+  border-left-color: #b45309;
+  background: #fffbeb;
+}
+
+.eventDetailHeading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.objectEventList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 700px) {
+  .eventLane {
+    grid-template-columns: 1fr;
+  }
+
+  .timelineScale {
+    margin-left: 0;
+  }
+}

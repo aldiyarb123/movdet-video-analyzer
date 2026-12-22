@@ -21,6 +21,8 @@ import { DEFAULT_GROUPING_WINDOW_S, groupsAt } from "./aa/forecastGroups";
 import SavedAlertsPanel from "./aa/SavedAlertsPanel";
 import CandidatesPanel from "./aa/CandidatesPanel";
 import { highlightsByFrame } from "./aa/forecastHighlights";
+import ObjectEventsPanel from "./aa/ObjectEventsPanel";
+import { OBJECT_CLASSES } from "../api/aa/objectEvents";
 import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSummaryPanel";
 import { frameAtTime } from "./overlayGeometry";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
@@ -78,6 +80,9 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   const [movingOnly, setMovingOnly] = useState(false);
   const [selectedTrackId, setSelectedTrackId] = useState<number | null>(null);
   const [currentFrame, setCurrentFrame] = useState(0);
+  // DIP-74: item chosen for the object-event search and participants to emphasize.
+  const [searchObjectId, setSearchObjectId] = useState<number | null>(null);
+  const [eventHighlight, setEventHighlight] = useState<Map<number, string> | null>(null);
   const playerRef = useRef<TrackOverlayPlayerHandle>(null);
 
   // Status: SSE with polling fallback, until done/failed/cancelled.
@@ -194,6 +199,18 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   function selectTrack(track: Track) {
     setSelectedTrackId(track.id);
     playerRef.current?.seekToFrame(track.first_frame);
+    if ((OBJECT_CLASSES as readonly string[]).includes(track.class)) chooseSearchObject(track.id);
+  }
+
+  // DIP-74: clicking an item box selects it for the search without moving the video.
+  function selectItemBox(trackId: number) {
+    setSelectedTrackId(trackId);
+    chooseSearchObject(trackId);
+  }
+
+  function chooseSearchObject(trackId: number | null) {
+    setSearchObjectId(trackId);
+    setEventHighlight(null);
   }
 
   function isInCurrentFrame(track: Track): boolean {
@@ -336,6 +353,9 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 forecastHighlights={forecastHighlights}
                 startFrame={startTimeS !== null ? frameAtTime(startTimeS, tracks.fps, tracks.frames) : null}
                 onVideoError={() => setVideoError(true)}
+                clickableClasses={OBJECT_CLASSES}
+                onBoxClick={selectItemBox}
+                emphasizedTracks={eventHighlight ?? undefined}
               />
             )}
 
@@ -413,6 +433,18 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
             )}
           </section>
         </div>
+      )}
+
+      {isDone && tracks && (
+        <ObjectEventsPanel
+          jobId={jobId}
+          tracks={tracks}
+          currentTime={currentTime}
+          objectId={searchObjectId}
+          onObjectChange={chooseSearchObject}
+          onSeek={seekToTime}
+          onHighlight={setEventHighlight}
+        />
       )}
 
       {isDone && anticipationOn && forecasts && (
