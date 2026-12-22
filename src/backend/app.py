@@ -29,6 +29,8 @@ from .cameras import CameraManager
 from .alert_api import alert_router
 from .alerts import AlertStore, AlertStorageError
 from .model_api import model_router
+from .notification_api import notification_router
+from .telegram import TelegramNotifier, register_notifier, unregister_notifier
 from .model_registry import active_model_id, resolved_model, resolve_settings
 from src.vision.anticipation import preflight
 from src.vision.anticipation_artifact import ArtifactError, read_artifact, MODEL_ID
@@ -56,9 +58,13 @@ def parse_settings(raw: str | None) -> AnalysisSettings:
         raise HTTPException(422, f"Invalid settings: {problems}")
 
 
-def create_app(settings: Settings | None = None, camera_manager: CameraManager | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, camera_manager: CameraManager | None = None,
+               telegram: TelegramNotifier | None = None) -> FastAPI:
     settings = settings or Settings()
     alerts = AlertStore(Path(settings.data_dir) / "alerts")
+    # DIP-73: file jobs in this process share this notifier; camera workers create their own.
+    telegram = telegram or TelegramNotifier(alerts.root)
+    register_notifier(alerts.root, telegram)
     manager = JobManager(settings.data_dir, settings.processor, model_root=settings.anticipation_models_root)
     cameras = camera_manager or CameraManager(load_camera_sources(settings.camera_sources_path),
                                                model_root=settings.anticipation_models_root, alerts_root=alerts.root)
@@ -77,6 +83,8 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
         finally:
             await asyncio.to_thread(cameras.shutdown)
             await asyncio.to_thread(manager.shutdown)
+            await asyncio.to_thread(telegram.close)
+            unregister_notifier(alerts.root)
 
     app = FastAPI(
         title="MotionScope API",
@@ -88,9 +96,11 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
     app.state.settings = settings
     app.state.cameras = cameras
     app.state.alerts = alerts
+    app.state.telegram = telegram
     app.include_router(camera_router(cameras, settings))
     app.include_router(alert_router(alerts))
     app.include_router(model_router(settings))
+    app.include_router(notification_router(telegram))
 
     @app.exception_handler(AlertStorageError)
     async def alert_storage_error(_request, _exc):
