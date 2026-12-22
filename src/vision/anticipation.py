@@ -116,14 +116,15 @@ class ForecastSession:
         self._last = (-1, -1.0)
 
     @classmethod
-    def from_settings(cls, settings, model_root=None):
+    def from_settings(cls, settings, model_root=None, *, allow_test_fixture=False):
         options = settings.get("anticipation", {})
         if not options.get("enabled"):
             return None
         if not settings.get("features", {}).get("enabled") or settings.get("backend", "yolo") != "yolo":
             raise ArtifactError("incompatible_extractor", "GRU inference requires enabled YOLO pose/interaction features.")
         return cls(load_gru(model_root, options.get("model_id") or "action-gru-v1", settings,
-                            options.get("horizons_s", [1.0]), options.get("device", "cpu")),
+                            options.get("horizons_s", [1.0]), options.get("device", "cpu"),
+                            allow_test_fixture=allow_test_fixture),
                    options.get("horizons_s", [1.0]))
 
     def process(self, frame, extractor, *, processing_started=None, observed_monotonic=None):

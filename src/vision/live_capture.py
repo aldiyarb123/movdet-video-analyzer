@@ -155,7 +155,9 @@ class CameraPipeline:
         settings = options["settings"]
         if settings["backend"] != "yolo":
             raise ValueError("Live object observations require backend=yolo")
-        self.anticipator = ForecastSession.from_settings(settings, options.get("_anticipation_model_root"))
+        # "_" options are internal (never accepted from the API); DIP-79 diagnostic benchmarks only.
+        self.anticipator = ForecastSession.from_settings(settings, options.get("_anticipation_model_root"),
+                                                         allow_test_fixture=bool(options.get("_allow_test_fixture")))
         self.detector = YoloFrameProcessor(source_id, tracker=settings["tracker"],
                                            confidence=settings["confidence"], classes=settings["classes"],
                                            device=options["device"])
@@ -167,7 +169,9 @@ class CameraPipeline:
         observation = self.detector.process(frame.image, frame_id=frame.frame_id,
                                              timestamp_s=frame.timestamp_s,
                                              timestamp_source="capture_monotonic")
+        detected = time.perf_counter()
         features = self.features.process(frame.image, observation) if self.features is not None else None
+        featured = time.perf_counter()
         data = observation.to_dict()
         data["poses"] = [p.to_dict() for p in features.poses] if features is not None else []
         data["interactions"] = ([{**c.key.to_dict(), "object_class": c.object_class,
@@ -184,4 +188,10 @@ class CameraPipeline:
                                                observed_monotonic=frame.captured_monotonic)
             data["forecasts"] = result["forecasts"]
             data["anticipation"] = {k: v for k, v in result.items() if k != "forecasts"}
+        # DIP-79: cheap per-stage wall times; forecast_ms is null when no forecast ran on this frame.
+        done = time.perf_counter()
+        data["stage_ms"] = {"detect_track_ms": (detected - processing_started) * 1000,
+                            "pose_features_ms": (featured - detected) * 1000,
+                            "forecast_ms": ((done - featured) * 1000
+                                            if self.anticipator is not None and features is not None else None)}
         return data
