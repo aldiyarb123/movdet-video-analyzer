@@ -1,12 +1,518 @@
 [
-  {"scenario": "corrupt or unsupported video", "expected": "job ends failed with a reason; service keeps running",
-   "observed": "NOT RUN YET", "passed": false, "evidence": "fill after running (DIP-14/DIP-56 tests or manual)"},
-  {"scenario": "camera disconnect during live processing", "expected": "insufficient_data / reconnect state, no forecasts invented",
-   "observed": "NOT RUN YET", "passed": false, "evidence": "DIP-56 verification"},
-  {"scenario": "partial or incompatible feature cache", "expected": "rejected before evaluation",
-   "observed": "NOT RUN YET", "passed": false, "evidence": "tests/test_aa_labels_features.py"},
-  {"scenario": "low FPS input", "expected": "frames are not invented; sparse_history instead of forecasts",
-   "observed": "NOT RUN YET", "passed": false, "evidence": "DIP-52 verification"},
-  {"scenario": "person crossing / ID switch", "expected": "possible_id_switch flagged, history reset",
-   "observed": "NOT RUN YET", "passed": false, "evidence": "own recording"}
+  {
+    "scenario": "camera disconnect during live processing",
+    "kind": "automated",
+    "injected_fault": "scripted capture: read() fails after 8 frames, the next 2 opens raise (device absent)",
+    "expected": "status reconnecting/source_unavailable, bounded backoff, new connection resumes, no stale frames, API never exposes credentials",
+    "observed": "status_sequence=streaming > reconnecting(source_unavailable) > connecting > streaming; read_failures=3; reconnects=3; recovered_connection_id=2; recovery_s=0.262; old_connection_frames_after_recovery=0; final_status=streaming; stop_status=stopped",
+    "measurements": {
+      "status_sequence": "streaming > reconnecting(source_unavailable) > connecting > streaming",
+      "read_failures": 3,
+      "reconnects": 3,
+      "recovered_connection_id": 2,
+      "recovery_s": 0.2616238328628242,
+      "old_connection_frames_after_recovery": 0,
+      "final_status": "streaming",
+      "stop_status": "stopped"
+    },
+    "checks": [
+      {
+        "check": "streams_before_fault",
+        "expected": "a frame before the fault",
+        "observed": true,
+        "passed": true
+      },
+      {
+        "check": "reports_reconnecting",
+        "expected": "status reconnecting with error_code source_unavailable",
+        "observed": "streaming > reconnecting(source_unavailable) > connecting > streaming",
+        "passed": true
+      },
+      {
+        "check": "counts_failures",
+        "expected": "read_failures >= 3, reconnects >= 3",
+        "observed": "3/3",
+        "passed": true
+      },
+      {
+        "check": "recovers_new_connection",
+        "expected": "frames from connection >= 2 with a new processing source id",
+        "observed": "6b723f187ad8/connection-2",
+        "passed": true
+      },
+      {
+        "check": "recovery_time_bounded",
+        "expected": "recovery_s <= 3.0 (backoff 0.05 s doubling to 0.1 s)",
+        "observed": 0.2616238328628242,
+        "passed": true
+      },
+      {
+        "check": "no_old_frames_after_recovery",
+        "expected": "0 frames of the old connection after recovery",
+        "observed": 0,
+        "passed": true
+      },
+      {
+        "check": "streaming_after_recovery",
+        "expected": "final status streaming",
+        "observed": "streaming",
+        "passed": true
+      },
+      {
+        "check": "credentials_not_exposed",
+        "expected": "source URL secrets absent from status",
+        "observed": "checked",
+        "passed": true
+      },
+      {
+        "check": "stops_cleanly",
+        "expected": "status stopped after stop",
+        "observed": "stopped",
+        "passed": true
+      }
+    ],
+    "recovery": "CaptureLoop reconnects with backoff 0.05 s -> 0.1 s (defaults 0.25 s -> 5 s); the worker builds a new pipeline for the new connection_id and drops frames of the old one",
+    "passed": true,
+    "evidence": {
+      "command": "python -m src.evaluation.failure_controls --out out/controls",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "tests/test_failure_recovery.py::test_camera_disconnect_recovers"
+    }
+  },
+  {
+    "scenario": "corrupt or unsupported video",
+    "kind": "automated",
+    "injected_fault": "uploads: zero-length file, 64 KiB random bytes named .mp4, MP4 cut at 50 %, MJPG AVI cut at 50 %",
+    "expected": "unreadable files rejected at upload (400/422); a decodable but truncated file fails its job with an explicit reason; the service keeps serving and the next intact file succeeds",
+    "observed": "zero_length.mp4_http=400; zero_length.mp4_detail=The file is empty.; random_bytes.mp4_http=422; random_bytes.mp4_detail=The file is not a readable video.; truncated.mp4_http=422; truncated.mp4_detail=The file is not a readable video.; truncated.avi_job=failed; truncated.avi_error=InputVideoTruncated: Input video is truncated or corrupt: decoded 16 of 50 frames; truncated.avi_frames_decoded=16; truncated.avi_frames_declared=50; intact.avi_job=done; intact.avi_frames_decoded=30; intact.avi_frames_declared=30; health_codes=[200, 200, 200, 200, 200]",
+    "measurements": {
+      "zero_length.mp4_http": 400,
+      "zero_length.mp4_detail": "The file is empty.",
+      "random_bytes.mp4_http": 422,
+      "random_bytes.mp4_detail": "The file is not a readable video.",
+      "truncated.mp4_http": 422,
+      "truncated.mp4_detail": "The file is not a readable video.",
+      "truncated.avi_job": "failed",
+      "truncated.avi_error": "InputVideoTruncated: Input video is truncated or corrupt: decoded 16 of 50 frames",
+      "truncated.avi_frames_decoded": 16,
+      "truncated.avi_frames_declared": 50,
+      "intact.avi_job": "done",
+      "intact.avi_frames_decoded": 30,
+      "intact.avi_frames_declared": 30,
+      "health_codes": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ]
+    },
+    "checks": [
+      {
+        "check": "zero_length_rejected",
+        "expected": "HTTP 400",
+        "observed": 400,
+        "passed": true
+      },
+      {
+        "check": "random_bytes_rejected",
+        "expected": "HTTP 422 'The file is not a readable video.'",
+        "observed": [
+          422,
+          "The file is not a readable video."
+        ],
+        "passed": true
+      },
+      {
+        "check": "truncated_mp4_rejected",
+        "expected": "HTTP 422 (index/moov atom missing)",
+        "observed": 422,
+        "passed": true
+      },
+      {
+        "check": "truncated_avi_fails_with_reason",
+        "expected": "job failed: 'Input video is truncated or corrupt: decoded N of 50 frames'",
+        "observed": "InputVideoTruncated: Input video is truncated or corrupt: decoded 16 of 50 frames",
+        "passed": true
+      },
+      {
+        "check": "truncated_avi_counts_recorded",
+        "expected": "frames_declared 50, frames_decoded < 45",
+        "observed": "16/50",
+        "passed": true
+      },
+      {
+        "check": "intact_video_after_faults_done",
+        "expected": "next intact upload done, 30 of 30 frames",
+        "observed": "done 30/30",
+        "passed": true
+      },
+      {
+        "check": "service_healthy",
+        "expected": "/api/health 200 after every fault",
+        "observed": [
+          200,
+          200,
+          200,
+          200,
+          200
+        ],
+        "passed": true
+      }
+    ],
+    "recovery": "nothing to recover per file: the job fails fast, its error is stored, the worker thread takes the next job",
+    "passed": true,
+    "evidence": {
+      "command": "python -m src.evaluation.failure_controls --out out/controls",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "tests/test_failure_recovery.py::test_corrupt_input_is_rejected_or_failed_with_reason"
+    }
+  },
+  {
+    "scenario": "low FPS input",
+    "kind": "automated",
+    "injected_fault": "synthetic scene at 2 FPS (and 1 FPS) on a fake clock into the extractor and an untrained test-fixture GRU; a scripted camera delivering 2 FPS into the real camera_worker",
+    "expected": "no forecast is issued from too few samples (insufficient_data + sparse_history); a slow but healthy camera stays streaming",
+    "observed": "2fps_ready_candidates=0; 2fps_forecast_states={'insufficient_data': 48}; 2fps_quality_flags=['sparse_history', 'warmup']; 10fps_ready_candidates=33; 1fps_quality_flags=['time_gap', 'warmup']; live_capture_fps=1.964; live_processed_frames=5; live_dropped_stale_frames=0; live_read_failures=0; live_statuses=['connecting', 'connecting']",
+    "measurements": {
+      "2fps_ready_candidates": 0,
+      "2fps_forecast_states": {
+        "insufficient_data": 48
+      },
+      "2fps_quality_flags": [
+        "sparse_history",
+        "warmup"
+      ],
+      "10fps_ready_candidates": 33,
+      "1fps_quality_flags": [
+        "time_gap",
+        "warmup"
+      ],
+      "live_capture_fps": 1.9635501606068344,
+      "live_processed_frames": 5,
+      "live_dropped_stale_frames": 0,
+      "live_read_failures": 0,
+      "live_statuses": [
+        "connecting",
+        "connecting"
+      ]
+    },
+    "checks": [
+      {
+        "check": "2fps_never_ready",
+        "expected": "0 ready candidates at 2 FPS (sample_hz 10, history 3 s)",
+        "observed": 0,
+        "passed": true
+      },
+      {
+        "check": "2fps_reports_insufficient_data",
+        "expected": "every forecast record is insufficient_data",
+        "observed": {
+          "insufficient_data": 48
+        },
+        "passed": true
+      },
+      {
+        "check": "2fps_flagged_sparse_not_warmup",
+        "expected": "sparse_history flag after history_s; not a perpetual warmup",
+        "observed": [
+          "sparse_history",
+          "warmup"
+        ],
+        "passed": true
+      },
+      {
+        "check": "2fps_gap_within_limit",
+        "expected": "no time_gap at 2 FPS (0.5 s gap is not > max_gap_s 0.5)",
+        "observed": [
+          "sparse_history",
+          "warmup"
+        ],
+        "passed": true
+      },
+      {
+        "check": "1fps_time_gap",
+        "expected": "time_gap flag at 1 FPS (1 s > max_gap_s 0.5)",
+        "observed": [
+          "time_gap",
+          "warmup"
+        ],
+        "passed": true
+      },
+      {
+        "check": "10fps_control_ready",
+        "expected": "the same scene at 10 FPS produces ready candidates",
+        "observed": 33,
+        "passed": true
+      },
+      {
+        "check": "live_2fps_streams",
+        "expected": "capture_fps 1.5-2.5, >= 4 frames processed, 0 read failures",
+        "observed": "1.964 fps, 5 frames",
+        "passed": true
+      },
+      {
+        "check": "live_2fps_not_stale",
+        "expected": "0 stale drops (frame age < max_frame_age_s 0.75)",
+        "observed": 0,
+        "passed": true
+      },
+      {
+        "check": "live_2fps_no_reconnect",
+        "expected": "no reconnecting/failed status",
+        "observed": [
+          "connecting",
+          "connecting"
+        ],
+        "passed": true
+      }
+    ],
+    "recovery": "automatic: when the input rate rises, windows fill and candidates become ready; gaps > 0.5 s reset the history (time_gap)",
+    "passed": true,
+    "evidence": {
+      "command": "python -m src.evaluation.failure_controls --out out/controls",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "tests/test_failure_recovery.py::test_low_fps_reports_insufficient_data"
+    }
+  },
+  {
+    "scenario": "queue overflow (fast source, slow processor)",
+    "kind": "automated",
+    "injected_fault": "scripted 640x480 source at ~2 ms/frame, processor 100 ms/frame, consumer reads every 0.25 s",
+    "expected": "bounded memory and latency: old frames are replaced, never queued",
+    "observed": "captured_frames=704; processed_frames=19; dropped_capture_frames=684; dropped_output_frames=10; dropped_stale_frames=0; capture_fps=349.144; processing_fps=9.423; max_latency_ms=109.544; median_frame_id_gap=75.000; max_output_queue_items=0; peak_traced_mb=4.470; unbounded_backlog_mb=618.750; stop_s=0.050",
+    "measurements": {
+      "captured_frames": 704,
+      "processed_frames": 19,
+      "dropped_capture_frames": 684,
+      "dropped_output_frames": 10,
+      "dropped_stale_frames": 0,
+      "capture_fps": 349.14398041196273,
+      "processing_fps": 9.422980094467457,
+      "max_latency_ms": 109.5441251527518,
+      "median_frame_id_gap": 75.0,
+      "max_output_queue_items": 0,
+      "peak_traced_mb": 4.469809532165527,
+      "unbounded_backlog_mb": 618.75,
+      "stop_s": 0.050310624996200204
+    },
+    "checks": [
+      {
+        "check": "source_faster_than_processor",
+        "expected": "capture_fps > 5 x processing_fps",
+        "observed": "349.144 vs 9.423",
+        "passed": true
+      },
+      {
+        "check": "old_frames_dropped",
+        "expected": "dropped_capture_frames > 0",
+        "observed": 684,
+        "passed": true
+      },
+      {
+        "check": "latest_frame_policy",
+        "expected": "delivered frame ids skip (median gap > 1)",
+        "observed": 75.0,
+        "passed": true
+      },
+      {
+        "check": "latency_bounded",
+        "expected": "every delivered frame younger than max_frame_age_s (750 ms)",
+        "observed": 109.5441251527518,
+        "passed": true
+      },
+      {
+        "check": "output_queue_bounded",
+        "expected": "output queue never above 1 item",
+        "observed": 0,
+        "passed": true
+      },
+      {
+        "check": "memory_bounded",
+        "expected": "peak traced memory < 64 MB and < 10 % of an unbounded backlog",
+        "observed": "4.5 MB vs 619 MB",
+        "passed": true
+      },
+      {
+        "check": "stops_bounded",
+        "expected": "worker thread stops within 2.5 s",
+        "observed": 0.050310624996200204,
+        "passed": true
+      }
+    ],
+    "recovery": "no backlog to recover from: capture queue maxsize 1 (put_latest), output queue maxsize 1, frames older than max_frame_age_s are dropped",
+    "passed": true,
+    "evidence": {
+      "command": "python -m src.evaluation.failure_controls --out out/controls",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "tests/test_failure_recovery.py::test_queue_overflow_is_bounded"
+    }
+  },
+  {
+    "scenario": "unaffected service during failures",
+    "kind": "automated",
+    "injected_fault": "a flapping camera (5 frames per connection) and a truncated upload, then a second job (150 frames, detector 10 ms/frame)",
+    "expected": "the second job finishes; /api/health and /api/jobs keep answering",
+    "observed": "camera_status_during_jobs=streaming; camera_reconnects=18; camera_read_failures=18; failing_job=failed; failing_job_error=InputVideoTruncated: Input video is truncated or corrupt: decoded 16 of 50 frames; second_job=done; health_requests=74; health_ok_while_second_job_running=66; health_non_200=0; job_list_requests=74; job_list_non_200=0; max_health_latency_s=0.008; camera_stop_http=200",
+    "measurements": {
+      "camera_status_during_jobs": "streaming",
+      "camera_reconnects": 18,
+      "camera_read_failures": 18,
+      "failing_job": "failed",
+      "failing_job_error": "InputVideoTruncated: Input video is truncated or corrupt: decoded 16 of 50 frames",
+      "second_job": "done",
+      "health_requests": 74,
+      "health_ok_while_second_job_running": 66,
+      "health_non_200": 0,
+      "job_list_requests": 74,
+      "job_list_non_200": 0,
+      "max_health_latency_s": 0.007914582965895534,
+      "camera_stop_http": 200
+    },
+    "checks": [
+      {
+        "check": "camera_keeps_failing",
+        "expected": "camera reconnects >= 3 during the jobs and is not failed",
+        "observed": "streaming, 18 reconnects",
+        "passed": true
+      },
+      {
+        "check": "failing_job_isolated",
+        "expected": "truncated job failed with reason",
+        "observed": "InputVideoTruncated: Input video is truncated or corrupt: decoded 16 of 50 frames",
+        "passed": true
+      },
+      {
+        "check": "second_job_completes",
+        "expected": "the next job done",
+        "observed": "done",
+        "passed": true
+      },
+      {
+        "check": "health_answers",
+        "expected": "every /api/health 200, >= 5 of them while the second job runs",
+        "observed": "74 requests, 66 during the second job",
+        "passed": true
+      },
+      {
+        "check": "job_list_answers",
+        "expected": "every /api/jobs 200",
+        "observed": "74 requests",
+        "passed": true
+      },
+      {
+        "check": "health_latency_bounded",
+        "expected": "max /api/health latency < 1 s",
+        "observed": 0.007914582965895534,
+        "passed": true
+      },
+      {
+        "check": "camera_stops",
+        "expected": "camera stop answers 200",
+        "observed": 200,
+        "passed": true
+      }
+    ],
+    "recovery": "faults stay inside their camera process or job; the API process is not involved",
+    "passed": true,
+    "evidence": {
+      "command": "python -m src.evaluation.failure_controls --out out/controls",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "tests/test_failure_recovery.py::test_service_is_unaffected_by_failures"
+    }
+  },
+  {
+    "scenario": "partial or incompatible feature cache",
+    "kind": "carried_over_existing_test",
+    "injected_fault": "feature caches that are partial (no completion record), have another schema_version or feature order, or belong to another recording",
+    "expected": "read_feature_cache raises FeatureCacheError naming the problem; a complete cache is accepted",
+    "recovery": "the cache is refused, never silently used (existing DIP-63 behaviour)",
+    "evidence": {
+      "command": "python -m pytest -q tests/test_aa_labels_features.py -k cache",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "tests/test_aa_labels_features.py -k cache"
+    },
+    "observed": "pytest: 5 passed, 6 deselected in 0.10s",
+    "measurements": {
+      "pytest_summary": "5 passed, 6 deselected in 0.10s"
+    },
+    "checks": [
+      {
+        "check": "existing_tests_pass",
+        "expected": "pytest exit code 0",
+        "observed": 0,
+        "passed": true
+      }
+    ],
+    "passed": true
+  },
+  {
+    "scenario": "person crossing / ID switch",
+    "kind": "manual",
+    "injected_fault": "two people cross in front of the camera so their tracks swap or are re-assigned",
+    "expected": "rows around the crossing carry possible_id_switch / identity_history and are not ready",
+    "instructions": "Record a short clip of two people crossing near a backpack (own recording, not committed). Run `python -m src.vision.detector_tracker <clip> --classes person backpack --out out/idswitch/tracks.json --features-out out/idswitch/features.jsonl`, then check the rows at the crossing for `possible_id_switch` or `identity_history` with `ready: false`. Record the observed flags here.",
+    "observed": "not run (manual)",
+    "passed": null,
+    "evidence": {
+      "command": "manual, see instructions",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "manual"
+    }
+  },
+  {
+    "scenario": "physical webcam unplug (manual)",
+    "kind": "manual",
+    "injected_fault": "unplug a USB webcam while it is streaming",
+    "expected": "status reconnecting (source_unavailable) while unplugged, streaming on a new connection after re-plugging, the API keeps answering",
+    "instructions": "Start the backend and frontend, start a USB webcam source and open its Live Camera view, unplug the camera for ~5 s, plug it back. Note the statuses shown by GET /api/cameras/{id} and whether frames resume. macOS may renumber or deny the device after re-plugging; record what happens.",
+    "observed": "not run (manual)",
+    "passed": null,
+    "evidence": {
+      "command": "manual, see instructions",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "manual"
+    }
+  },
+  {
+    "scenario": "network RTSP outage (manual)",
+    "kind": "manual",
+    "injected_fault": "stop an RTSP server or cut the network for 10 s during streaming",
+    "expected": "read/open timeouts (read_timeout_s 1.5, open_timeout_s 3) lead to reconnecting, then streaming",
+    "instructions": "Add an RTSP source to config/cameras.local.json (see config/cameras.example.json), start it, stop the RTSP server (or disable Wi-Fi) for 10 s, restore it. Record the status sequence, reconnects and the time until frames resume from GET /api/cameras/{id}.",
+    "observed": "not run (manual)",
+    "passed": null,
+    "evidence": {
+      "command": "manual, see instructions",
+      "run_id": "20261222T190424Z-6a4718",
+      "timestamp": "2026-12-22T19:04:24.191939+00:00",
+      "git_commit": "676f474",
+      "git_dirty": false,
+      "test": "manual"
+    }
+  }
 ]
