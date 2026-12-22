@@ -33,7 +33,7 @@ if __name__ == "__main__" and not __package__:
 
 from src.vision.frame_processing import (
     DEFAULT_MODEL, TRACKERS, FrameObservation, VideoFrames, YoloFrameProcessor,
-    check_cancelled, class_ids,
+    check_cancelled, check_complete, class_ids,
 )
 from src.vision.interaction_features import FeatureFrame
 
@@ -182,6 +182,8 @@ def track_video(
             check_cancelled(should_stop)
             frame = frames.read()
         fps = frames.fps
+        frames_declared = frames.total or None  # CAP_PROP_FRAME_COUNT; None when unknown
+    check_complete(frame_count, frames_declared)  # DIP-80: never report results for a truncated file
     elapsed = time.perf_counter() - started
     check_cancelled(should_stop)
     if progress is not None:
@@ -191,6 +193,8 @@ def track_video(
         "method": f"yolo+{tracker}",
         "fps": fps,
         "frames": frame_count,
+        "frames_decoded": frame_count,
+        "frames_declared": frames_declared,
         "width": int(width),
         "height": int(height),
         "processing_fps": round(frame_count / elapsed, 2) if elapsed else None,

@@ -134,6 +134,8 @@ class Job(BaseModel):
     settings: AnalysisSettings
     summary: JobSummary | None = None
     anticipation_model: ResolvedModel | None = None
+    frames_decoded: int | None = Field(None, description="DIP-80: frames the decoder returned (pipeline jobs)")
+    frames_declared: int | None = Field(None, description="DIP-80: container frame count; null when unknown")
 
 
 class JobList(BaseModel):
