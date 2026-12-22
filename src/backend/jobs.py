@@ -133,7 +133,7 @@ class JobManager:
             return job
 
     # ---- public API --------------------------------------------------------
-    def create(self, upload: Path, filename: str, settings: AnalysisSettings) -> Job:
+    def create(self, upload: Path, filename: str, settings: AnalysisSettings, *, anticipation_model=None) -> Job:
         job_id = uuid.uuid4().hex[:12]
         input_dir = self.job_dir(job_id) / "input"
         input_dir.mkdir(parents=True)
@@ -141,7 +141,7 @@ class JobManager:
         shutil.move(str(upload), video)
         now = _now()
         job = Job(id=job_id, status=JobStatus.queued, filename=filename, size_bytes=video.stat().st_size,
-                  created_at=now, updated_at=now, settings=settings)
+                  created_at=now, updated_at=now, settings=settings, anticipation_model=anticipation_model)
         with self._lock:
             self._jobs[job_id] = job
             self._stop[job_id] = threading.Event()

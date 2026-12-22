@@ -140,7 +140,8 @@ def run_pipeline(
     if feature_settings.get("enabled", False):
         result["features"] = {"schema_version": SCHEMA_VERSION, "path": "features.jsonl"}
     if anticipation_settings.get("enabled"):
-        result["anticipation"] = {**result.get("anticipation", {}), "path": "forecasts.jsonl", "format_version": "forecast-v1"}
+        result["anticipation"] = {**result.get("anticipation", {}), "path": "forecasts.jsonl", "format_version": "forecast-v1",
+                                  "model_id": anticipation_settings.get("model_id")}
     if settings.get("alerts", {}).get("enabled"):
         result["alerts"] = {"schema_version": "alerts-v1", "run_id": job_id}
 

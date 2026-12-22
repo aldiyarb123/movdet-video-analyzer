@@ -10,6 +10,7 @@ Documentation and data contracts for the Action Anticipation component.
 - [Recording to training: team handoff](recording-to-training.md)
 - [GRU training](dip-57.md)
 - [File/camera GRU integration](dip-58.md)
+- [Model upload, activation and rollback API](dip-69.md)
 - [Persistent alerts, history and evidence API](dip-60.md)
 - [Forecast log, evidence review and UX check](dip-62.md)
 - [Usability test: forecast log](usability-test.md)

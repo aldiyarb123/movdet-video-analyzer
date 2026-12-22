@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .schemas import AnalysisSettings
+from .schemas import AnalysisSettings, ResolvedModel
 
 
 @dataclass(frozen=True)
@@ -118,6 +118,7 @@ class CameraStatus(BaseModel):
     forced_stop: bool = False
     settings: CameraStart
     metrics: CameraMetrics = Field(default_factory=CameraMetrics)
+    anticipation_model: ResolvedModel | None = None
 
 
 class CameraList(BaseModel):
