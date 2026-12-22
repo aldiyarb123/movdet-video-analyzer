@@ -264,3 +264,23 @@ describe("binding check at marked frames (DIP-76)", () => {
     expect(issues.some((issue) => issue.message.includes("is not tracked"))).toBe(false);
   });
 });
+
+describe("review status (DIP-76)", () => {
+  const file = (annotation: Annotation): LabelFile => ({
+    ...base,
+    track_ids: { person_01: 1, laptop_01: 3 },
+    annotations: [annotation],
+  });
+  const notesWarnings = (annotation: Annotation) =>
+    validateLabelFile(file(annotation)).filter((issue) => issue.message.startsWith("Explain in notes"));
+
+  it("treats review_required without notes as the normal unreviewed state", () => {
+    expect(notesWarnings({ ...pickup, annotation_status: "review_required" })).toEqual([]);
+  });
+
+  it("asks for a reason when an episode is ambiguous", () => {
+    expect(notesWarnings({ ...pickup, annotation_status: "ambiguous" }).map((issue) => issue.message)).toEqual([
+      "Explain in notes why the annotation is ambiguous.",
+    ]);
+  });
+});

@@ -187,8 +187,9 @@ export function validateLabelFile(file: LabelFile, context: ValidationContext = 
     if (annotation.action === "no_event" && !annotation.notes?.trim()) {
       warning("Record the reason for the negative example in notes.");
     }
-    if (annotation.annotation_status !== "confirmed" && !annotation.notes?.trim()) {
-      warning("Explain in notes why the annotation is not confirmed.");
+    // review_required is the normal state before the independent comparison (DIP-76).
+    if (annotation.annotation_status === "ambiguous" && !annotation.notes?.trim()) {
+      warning("Explain in notes why the annotation is ambiguous.");
     }
     if (context.trackClasses) {
       const objectTracker = trackIds[annotation.object_id];

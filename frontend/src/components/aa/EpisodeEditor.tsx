@@ -321,6 +321,12 @@ export default function EpisodeEditor({
         </label>
       </div>
 
+      <p className="hint guidance">
+        New episodes start as <strong>review_required</strong>. Set <strong>confirmed</strong> only after this
+        episode has been compared with an independent label of the same recording (Compare independent labels) and
+        any disagreement is resolved. Only confirmed, non-ambiguous episodes are used for training.
+      </p>
+
       {action !== "no_event" && annotation.visibility !== "clear" && (
         <p className="hint guidance">
           If a contact or completion moment is hidden, mark your best estimate, set the status to

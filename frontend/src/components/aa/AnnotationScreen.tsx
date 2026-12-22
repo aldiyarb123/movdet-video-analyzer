@@ -50,7 +50,9 @@ function newAnnotation(action: AaAction, file: LabelFile, classes: ReadonlyMap<s
       completion_time: null,
       visibility: "clear",
       outcome: OUTCOMES_BY_ACTION[action][0],
-      annotation_status: "confirmed",
+      // DIP-76: confirmed means "checked against an independent label", so a new
+      // episode starts unreviewed. Imported and saved files keep their status.
+      annotation_status: "review_required",
       giver_id: null,
       receiver_id: null,
     },
