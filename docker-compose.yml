@@ -14,6 +14,7 @@ services:
       MOVDET_DATA_DIR: /data
       MOVDET_PROCESSOR: ${MOVDET_PROCESSOR:-pipeline}
       MOVDET_MAX_UPLOAD_MB: ${MOVDET_MAX_UPLOAD_MB:-2048}
+      MOVDET_TELEGRAM_BOT_TOKEN: ${MOVDET_TELEGRAM_BOT_TOKEN:-}  # DIP-73; empty = Telegram off
     volumes:
       - movdet-data:/data
     ports:

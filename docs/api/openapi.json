@@ -1494,30 +1494,24 @@
           },
           {
             "name": "start_s",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "number",
-                  "minimum": 0
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start S"
+              "title": "Alert Id"
             }
           },
           {
-            "name": "end_s",
+            "name": "status",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "number",
-                  "minimum": 0
+                  "enum": [
+                    "sending",
+                    "sent",
+                    "filtered",
+                    "rate_limited",
+                    "failed"
+                  ],
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -3937,6 +3931,85 @@
         ],
         "title": "ResolvedModel",
         "description": "DIP-69: the GRU artifact a job/camera session was started with."
+      },
+      "TelegramSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": false
+          },
+          "chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Id",
+            "description": "Test recipient: numeric chat ID or @channel name"
+          },
+          "actions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "pickup",
+                "handover"
+              ]
+            },
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Actions"
+          },
+          "object_classes": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "laptop",
+                "backpack",
+                "suitcase"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Object Classes"
+          },
+          "min_score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Score",
+            "default": 0.0
+          },
+          "max_per_minute": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Max Per Minute",
+            "default": 5
+          },
+          "public_base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Base Url",
+            "description": "MotionScope UI origin for alert links, e.g. http://127.0.0.1:5173"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "TelegramSettings",
+        "description": "Persisted in ``<alerts_root>/telegram.json``. Contains no secret."
       },
       "Track": {
         "properties": {

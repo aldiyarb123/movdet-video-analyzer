@@ -201,5 +201,4 @@ adds opt-in file/camera forecasts with strict model validation and explicit qual
 states. A trained DIP-57 artifact is required; no trained GRU is bundled.
 [DIP-69: model registry](docs/action-anticipation/dip-69.md) installs, activates and rolls back
 compatible artifacts through `/api/anticipation/models` instead of copying them by hand.
-[DIP-68: object event search](docs/action-anticipation/dip-68.md) returns touches, pickups and
-handovers of an item in a video-time interval (`GET /api/jobs/{id}/object-events`).
+
