@@ -1,12 +1,25 @@
-// Shared header with the main navigation (DIP-62 adds the alert log link).
+// Shared header with the main navigation (DIP-62 adds the alert log link,
+// DIP-75 the search-time study).
 
-import { openAlertLog, openUpload } from "../navigation";
+import { openAlertLog, openStudy, openUpload } from "../navigation";
 
 interface AppHeaderProps {
   tag: string;
+  /** DIP-75: hide navigation so a study participant cannot leave the task screen. */
+  navigation?: boolean;
 }
 
-export default function AppHeader({ tag }: AppHeaderProps) {
+export default function AppHeader({ tag, navigation = true }: AppHeaderProps) {
+  if (!navigation) {
+    return (
+      <header className="header">
+        <div className="logo">▣ MotionScope</div>
+        <nav className="headerNav" aria-label="Main">
+          <span className="headerTag">{tag}</span>
+        </nav>
+      </header>
+    );
+  }
   return (
     <header className="header">
       <div className="logo">▣ MotionScope</div>
@@ -16,6 +29,9 @@ export default function AppHeader({ tag }: AppHeaderProps) {
         </button>
         <button type="button" className="headerLink" onClick={() => openAlertLog()}>
           Alert log
+        </button>
+        <button type="button" className="headerLink" onClick={openStudy}>
+          Search study
         </button>
         <span className="headerTag">{tag}</span>
       </nav>

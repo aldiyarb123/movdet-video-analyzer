@@ -32,6 +32,7 @@ import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
 import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
 import LiveCameraView from "./components/live/LiveCameraView";
+import SearchStudyScreen from "./components/study/SearchStudyScreen";
 import {
   openAnnotation,
   openJob,
@@ -276,6 +277,19 @@ function App() {
             onBack={openUpload}
             onOpenCamera={openLiveCamera}
           />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-75: Search-time study (no navigation while participants work)
+  if (route.page === "study") {
+    return (
+      <div className="app">
+        <AppHeader tag="Search-time study · DIP-75" navigation={false} />
+
+        <main className="container wideContainer">
+          <SearchStudyScreen />
         </main>
       </div>
     );

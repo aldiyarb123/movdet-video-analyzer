@@ -1,0 +1,104 @@
+/* DIP-75: search-time study */
+.studyPage .sourceTabs {
+  margin-bottom: 16px;
+}
+
+.studyPage .resultsCard {
+  margin-bottom: 18px;
+}
+
+.studySets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+
+.studyTaskEditor {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.studyTaskEditor .notesLabel,
+.studyTaskEditor .fieldGrid {
+  width: 100%;
+}
+
+.studyTaskHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.studyTimer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.studyQuestion {
+  font-size: 18px;
+  font-weight: 600;
+  background: #f8fafc;
+  border-left: 3px solid #2563eb;
+  padding: 10px 12px;
+  border-radius: 6px;
+}
+
+.studyAnswer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.studyAnswer input {
+  flex: 1 1 280px;
+}
+
+.studyPlayer.preloading {
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+}
+
+.basicPlayer video {
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 8px;
+}
+
+.studyTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.studyTable th,
+.studyTable td {
+  text-align: left;
+  padding: 6px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.studyTable th {
+  font-size: 12px;
+  color: #475569;
+}
+
+@media (max-width: 900px) {
+  .studySets {
+    grid-template-columns: 1fr;
+  }
+}
