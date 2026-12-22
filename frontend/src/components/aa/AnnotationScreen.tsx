@@ -157,8 +157,13 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
   }, [file?.track_ids, trackClasses]);
 
   const context = useMemo(
-    () => ({ durationS: tracks && tracks.fps > 0 ? tracks.frames / tracks.fps : undefined, trackClasses }),
-    [tracks, trackClasses]
+    () => ({
+      durationS: tracks && tracks.fps > 0 ? tracks.frames / tracks.fps : undefined,
+      trackClasses,
+      trackSpans: trackById,
+      fps: tracks?.fps,
+    }),
+    [tracks, trackClasses, trackById]
   );
   const issues = useMemo(() => (file ? validateLabelFile(file, context) : []), [file, context]);
   const issuesByAnnotation = useMemo(() => {
@@ -476,6 +481,7 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
               <EpisodeEditor
                 annotation={current}
                 bindingIds={Object.keys(file.track_ids)}
+                trackIds={file.track_ids}
                 bindingClasses={bindingClasses}
                 fps={fps}
                 currentFrame={currentFrame}

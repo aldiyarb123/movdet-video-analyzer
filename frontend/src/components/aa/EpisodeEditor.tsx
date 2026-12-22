@@ -14,6 +14,8 @@ import {
 interface EpisodeEditorProps {
   annotation: Annotation;
   bindingIds: string[];
+  /** Tracker ID each annotation ID is bound to (the label file's track_ids). */
+  trackIds: Readonly<Record<string, number>>;
   /** Class of the track each ID is bound to, when known. */
   bindingClasses: ReadonlyMap<string, string>;
   fps: number;
@@ -85,6 +87,7 @@ function TimeRow({
 export default function EpisodeEditor({
   annotation,
   bindingIds,
+  trackIds,
   bindingClasses,
   fps,
   currentFrame,
@@ -126,9 +129,12 @@ export default function EpisodeEditor({
     });
   }
 
+  // DIP-76: show the bound tracker so the reviewer can check it against the boxes.
   const labelFor = (id: string) => {
+    const tracker = trackIds[id];
     const cls = bindingClasses.get(id);
-    return cls ? `${id} (${cls})` : id;
+    const bound = tracker === undefined ? "" : ` → #${tracker}`;
+    return cls ? `${id}${bound} (${cls})` : `${id}${bound}`;
   };
   const participantOptions = bindingIds.filter((id) => id !== annotation.object_id);
 
@@ -227,7 +233,7 @@ export default function EpisodeEditor({
               <option value="">Choose…</option>
               {participants.map((id) => (
                 <option key={id} value={id}>
-                  {id}
+                  {labelFor(id)}
                 </option>
               ))}
             </select>
@@ -238,7 +244,7 @@ export default function EpisodeEditor({
               <option value="">Choose…</option>
               {participants.map((id) => (
                 <option key={id} value={id}>
-                  {id}
+                  {labelFor(id)}
                 </option>
               ))}
             </select>
