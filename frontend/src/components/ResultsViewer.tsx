@@ -28,10 +28,12 @@ import "./ResultsViewer.css";
 
 interface ResultsViewerProps {
   jobId: string;
-  onBack: () => void;
-  onAnnotate: () => void;
+  // DIP-75: navigation callbacks are optional; the search-time study embeds the
+  // viewer without buttons that leave the task screen.
+  onBack?: () => void;
+  onAnnotate?: () => void;
   /** DIP-55: open the upload form with this job's settings. */
-  onReuseSettings: (settings: AnalysisSettings) => void;
+  onReuseSettings?: (settings: AnalysisSettings) => void;
   /** DIP-62: open the recording at this source time (seconds), e.g. from the alert log. */
   startTimeS?: number | null;
 }
@@ -214,14 +216,16 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           </p>
         </div>
         <div className="headingActions">
-          {isDone && (
+          {isDone && onAnnotate && (
             <button className="backButton" onClick={onAnnotate}>
               Annotate interactions →
             </button>
           )}
-          <button className="backButton" onClick={onBack}>
-            ← Back to Upload
-          </button>
+          {onBack && (
+            <button className="backButton" onClick={onBack}>
+              ← Back to Upload
+            </button>
+          )}
         </div>
       </div>
 
@@ -291,13 +295,15 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                     `${job.settings.alerts.save_clips ? "clips" : "no clips"})`
                   : "off"}
               </span>
-              <button
-                type="button"
-                className="linkButton"
-                onClick={() => onReuseSettings(job.settings)}
-              >
-                Reuse these settings
-              </button>
+              {onReuseSettings && (
+                <button
+                  type="button"
+                  className="linkButton"
+                  onClick={() => onReuseSettings(job.settings)}
+                >
+                  Reuse these settings
+                </button>
+              )}
             </div>
           </>
         )}

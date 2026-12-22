@@ -16,6 +16,7 @@ Documentation and data contracts for the Action Anticipation component.
 - [Frame-accurate annotation and independent-label comparison](dip-76.md)
 
 - [Usability test: forecast log](usability-test.md)
+- [Search-time study: basic player vs MotionScope](search-time-study.md)
 - [Defense scenario](defense-scenario.md)
 
 ## Data Schemas
