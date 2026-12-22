@@ -5,6 +5,15 @@
 > Diploma project · Software Engineering · group SE-2416
 > *MotionScope is a working title; rename freely before the final defense.*
 
+## Current learning lab
+
+The [local n8n learning lab](n8n/README.md) executes the implemented data cache,
+baseline and GRU training stages with saved node outputs, commands and provenance.
+See the [project problem and team playbook](docs/orchestration/README.md) for the
+current implementation state, responsibilities and remaining real-data evidence.
+The pre-defense planning sections below retain their original scope and proposed
+technology choices; use the current lab and integration guides for runnable work.
+
 | | |
 |---|---|
 | **Status** | Pre-defense 1: analysis, design, planning (no full application yet) |
