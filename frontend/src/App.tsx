@@ -31,9 +31,11 @@ import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
 import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
+import LabelComparisonScreen from "./components/aa/LabelComparisonScreen";
 import LiveCameraView from "./components/live/LiveCameraView";
 import {
   openAnnotation,
+  openComparison,
   openJob,
   openLiveCamera,
   openUpload,
@@ -257,6 +259,25 @@ function App() {
             key={route.jobId}
             jobId={route.jobId}
             onBack={() => openJob(route.jobId)}
+            onCompare={() => openComparison(route.jobId)}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-76: Comparison of two independent label files
+  if (route.page === "compare") {
+    const { jobId } = route;
+    return (
+      <div className="app">
+        <AppHeader tag="Label Comparison · DIP-76" />
+
+        <main className="container wideContainer">
+          <LabelComparisonScreen
+            key={jobId ?? ""}
+            jobId={jobId}
+            onBack={jobId ? () => openAnnotation(jobId) : null}
           />
         </main>
       </div>

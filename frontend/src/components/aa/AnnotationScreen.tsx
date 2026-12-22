@@ -17,6 +17,8 @@ import "./AnnotationScreen.css";
 interface AnnotationScreenProps {
   jobId: string;
   onBack: () => void;
+  /** DIP-76: open the comparison of two independent label files for this job. */
+  onCompare: () => void;
 }
 
 type Loaded = { job: Job; tracks: TracksResponse };
@@ -85,7 +87,7 @@ function summary(annotation: Annotation): string {
   return `${annotation.action}${outcome} · ${annotation.object_id || "no object"}${status}`;
 }
 
-export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProps) {
+export default function AnnotationScreen({ jobId, onBack, onCompare }: AnnotationScreenProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -391,6 +393,9 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
                 className="hiddenInput"
                 onChange={(event) => void importFile(event.target.files?.[0])}
               />
+              <button type="button" className="secondaryButton" onClick={onCompare}>
+                Compare independent labels…
+              </button>
               <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()}>
                 Discard draft
               </button>

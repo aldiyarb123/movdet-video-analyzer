@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseRoute } from "../../navigation";
 import {
   compareLabelFiles,
   comparisonRecord,
@@ -369,5 +370,12 @@ describe("export", () => {
   it("hashes the exact bytes", async () => {
     expect(await sha256Hex("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     expect(await sha256Hex(new TextEncoder().encode("abc").buffer as ArrayBuffer)).toBe(await sha256Hex("abc"));
+  });
+});
+
+describe("route", () => {
+  it("opens the comparison with or without a job", () => {
+    expect(parseRoute("#/compare")).toEqual({ page: "compare", jobId: null });
+    expect(parseRoute("#/compare?job=j%201")).toEqual({ page: "compare", jobId: "j 1" });
   });
 });
