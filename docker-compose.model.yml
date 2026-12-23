@@ -1,0 +1,13 @@
+# Add this file when an approved release artifact is available.
+services:
+  api:
+    environment:
+      MOVDET_RELEASE_ARTIFACT: /release-artifact
+      MOVDET_RELEASE_MODEL_ID: ${MOVDET_RELEASE_MODEL_ID:-action-gru-v1}
+    volumes:
+      - type: bind
+        source: ${MOVDET_RELEASE_MODEL_DIR:?Set MOVDET_RELEASE_MODEL_DIR to the reviewed GRU artifact directory}
+        target: /release-artifact
+        read_only: true
+        bind:
+          create_host_path: false

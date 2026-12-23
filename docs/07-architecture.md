@@ -8,7 +8,7 @@ Diagrams (editable sources in `diagrams/src/`, exports in `diagrams/export/`):
 | 2 | Use case | [02-use-case.dot](../diagrams/src/02-use-case.dot) | [SVG](../diagrams/export/02-use-case.svg) 路 [PNG](../diagrams/export/02-use-case.png) |
 | 3 | Components (solid = built, dashed = planned) | [03-component.dot](../diagrams/src/03-component.dot) | [SVG](../diagrams/export/03-component.svg) 路 [PNG](../diagrams/export/03-component.png) |
 | 4 | Job sequence (upload to export) | [04-job-sequence.mmd](../diagrams/src/04-job-sequence.mmd) | [SVG](../diagrams/export/04-job-sequence.svg) 路 [PNG](../diagrams/export/04-job-sequence.png) |
-| 5 | Deployment (docker compose, planned) | [05-deployment.dot](../diagrams/src/05-deployment.dot) | [SVG](../diagrams/export/05-deployment.svg) 路 [PNG](../diagrams/export/05-deployment.png) |
+| 5 | Deployment (Docker Compose) | [05-deployment.dot](../diagrams/src/05-deployment.dot) | [SVG](../diagrams/export/05-deployment.svg) 路 [PNG](../diagrams/export/05-deployment.png) |
 
 Regenerate: `dot -Tsvg diagrams/src/03-component.dot -o diagrams/export/03-component.svg` (Graphviz) and `mmdc -i diagrams/src/04-job-sequence.mmd -o diagrams/export/04-job-sequence.svg` (Mermaid CLI).
 
@@ -114,3 +114,14 @@ Every use case UC1鈥揢C12 maps to at least one component and requirement: UC1 鈫
 ## 7.9 Decisions
 
 [ADR-0001 Detector and tracker](adr/0001-detector-and-tracker.md) 路 [ADR-0002 Asynchronous job processing](adr/0002-async-job-processing.md) 路 [ADR-0003 Definition of moving](adr/0003-moving-definition.md)
+
+
+## Model startup in Docker
+
+The web container serves the React viewer and forwards API calls to FastAPI.
+With the model Compose override, the API container mounts a reviewed artifact
+read-only, verifies the manifest, weight digest and CPU load, then installs
+and activates it through the existing model registry before serving requests.
+The registry persists under `/data/models`; uploads, analyses and alerts keep
+using `/data`. An invalid artifact or reused ID with different content prevents
+startup. The base Compose file starts without an explicit model selection.
