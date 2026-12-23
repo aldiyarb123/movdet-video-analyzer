@@ -28,6 +28,7 @@ from torch import nn
 from src.data.aa_cache import config_hash, git_commit
 from src.data.aa_provenance import training_data_kind, training_fingerprint
 from src.evaluation.aa_benchmark import Split, load_events_and_hours, tune
+from src.evaluation.aa_evidence import error_cases, exact_comparison, operating_points, write_evidence
 from src.evaluation.aa_metrics import event_metrics
 from src.vision.anticipation_artifact import Normalization, encode_windows
 from src.vision.export_gru import export_artifact
@@ -188,32 +189,32 @@ def tune_thresholds(split, actions, scores, events, h, hours, grouping) -> dict[
     return chosen
 
 
-def recall_at_budget(alert_sets: list[tuple[float, list]], events, h, grouping, hours, budget):
-    """Best combined event recall among operating points with false alerts/hour <= budget."""
-
-    best = {"threshold": None, "event_recall": 0.0, "false_alerts_per_hour": None}
-    for thr, alerts in alert_sets:
-        m = event_metrics(alerts, events, h, grouping, hours)["all"]
-        if m["false_alerts_per_hour"] <= budget + 1e-9 and (m["event_recall"] or 0.0) >= best["event_recall"]:
-            best = {"threshold": thr, "event_recall": m["event_recall"] or 0.0,
-                    "false_alerts_per_hour": m["false_alerts_per_hour"]}
-    return best
-
-
 def compare_at_budget(cfg, split, gru_actions, gru_scores, h_key, events, hours, bench):
-    h = float(h_key)
-    grid = np.linspace(0.0, 1.0, 101)
-    out = {"budget_false_alerts_per_hour": cfg["false_alert_budget_per_hour"], "split": "val"}
-    out["gru"] = recall_at_budget(
-        [(t, alerts_for(split, gru_actions, gru_scores, {"pickup": t, "handover": t})) for t in grid],
-        events, h, cfg["grouping_window_s"], hours, cfg["false_alert_budget_per_hour"])
+    horizon = float(h_key)
+    grouping = cfg["grouping_window_s"]
+    budget = cfg["false_alert_budget_per_hour"]
+    by_model = {
+        "gru": operating_points(
+            gru_scores[gru_actions != "none"],
+            lambda t: alerts_for(split, gru_actions, gru_scores, {"pickup": t, "handover": t}),
+            events, horizon, grouping, hours,
+        ),
+    }
     for name in bench["models"]:
         model = tune(name, cfg["_train"], split, h_key, events, hours, bench)["model"]
         scores = model.score(split.values, split.mask)
-        levels = sorted(set(np.quantile(scores[scores > 0], np.linspace(0, 1, 101)).tolist())) if (scores > 0).any() else [1.0]
-        out[name] = recall_at_budget([(t, split.alerts(scores, t)) for t in levels], events, h,
-                                     cfg["grouping_window_s"], hours, cfg["false_alert_budget_per_hour"])
-    return out
+        by_model[name] = operating_points(
+            scores[scores > 0], lambda t: split.alerts(scores, t), events, horizon, grouping, hours,
+        )
+    under_budget = {name: {count: point for count, point in points.items()
+                           if point["false_alerts_per_hour"] <= budget + 1e-9}
+                    for name, points in by_model.items()}
+    budget_comparison = {
+        "budget_false_alerts_per_hour": budget, "split": "val",
+        **{name: max(points.values(), key=lambda p: (p["true_positive"], -p["false_alerts"]))
+           for name, points in under_budget.items()},
+    }
+    return budget_comparison, exact_comparison(under_budget), by_model
 
 
 def run(config_path: Path) -> int:
@@ -289,12 +290,20 @@ def run(config_path: Path) -> int:
         "horizons": {},
         "test_split": "not used (reserved for DIP-63 independent evaluation)",
     }
+    comparisons, errors = {}, {}
     for h in horizon_keys:
         p = best["per_h"][h]
+        budget, equal_counts, comparisons[h] = compare_at_budget(
+            cfg_for_compare, val, p["_acts"], p["_scores"], h, val_events, val_hours, bench,
+        )
+        errors[h] = error_cases(
+            alerts_for(val, p["_acts"], p["_scores"], p["thresholds"]),
+            val_events, float(h), cfg["grouping_window_s"],
+        )
         results["horizons"][h] = {
             "temperature": p["temperature"], "thresholds": p["thresholds"], "validation": p["validation"],
-            "comparison_at_false_alert_budget": compare_at_budget(
-                cfg_for_compare, val, p["_acts"], p["_scores"], h, val_events, val_hours, bench),
+            "comparison_at_false_alert_budget": budget,
+            "comparison_at_equal_false_alert_counts": equal_counts,
         }
     (out / "curves.json").write_text(json.dumps(best["curves"], indent=2), "utf-8")
     (out / "curves.csv").write_text("epoch,train_loss,val_loss\n" + "".join(
@@ -324,6 +333,7 @@ def run(config_path: Path) -> int:
     results["reproduce"] = [f"python -m src.data.aa_build --config {cfg['data_config']}",
                             f"python -m src.training.aa_gru --config {config_path}"]
     (out / "results.json").write_text(json.dumps(results, indent=2, ensure_ascii=False, default=float), "utf-8")
+    write_evidence(out, results, comparisons, errors)
     (out / "report.md").write_text(report(results), "utf-8")
     print(report(results))
     print(f"run written to {out}")
@@ -355,7 +365,10 @@ def report(r: dict) -> str:
         c = x["comparison_at_false_alert_budget"]
         lines.append(f"| {h} s | {c['budget_false_alerts_per_hour']} | {_f(c['gru']['event_recall'])} | "
                      + " | ".join(_f(c[b]["event_recall"]) for b in r["config"]["baselines"]) + " |")
-    lines += ["", "Test split: not used here (reserved for DIP-63)."]
+    lines += ["", "Equal false-alert counts and thresholds: validation-operating-points.csv and results.json.",
+              "Comparison chart: validation-operating-points.png.",
+              "GRU review cases: validation-errors.json.",
+              "", "Test split: not used here (reserved for DIP-63)."]
     return "\n".join(lines) + "\n"
 
 
