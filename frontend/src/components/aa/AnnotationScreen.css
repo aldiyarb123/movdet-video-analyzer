@@ -274,3 +274,16 @@
     position: static;
   }
 }
+
+/* DIP-74: local draft differs from the server copy */
+.warningMessage {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.warningMessage p {
+  margin: 0 0 8px;
+}

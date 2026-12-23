@@ -9,8 +9,10 @@ import {
   buildFrameIndex,
   containRect,
   frameAtTime,
+  hitTestBox,
   sourceBoxToDisplay,
   timeForFrame,
+  type FrameBox,
 } from "./overlayGeometry";
 
 export interface TrackOverlayPlayerHandle {
@@ -32,7 +34,17 @@ interface TrackOverlayPlayerProps {
   forecastHighlights?: ReadonlyMap<number, ReadonlyMap<number, Highlight>>;
   /** DIP-62: seek once to this frame when the video is ready (e.g. a forecast moment). */
   startFrame?: number | null;
+  /**
+   * DIP-74: boxes of these classes can be clicked; the click selects the track
+   * and does not play or pause the video.
+   */
+  clickableClasses?: readonly string[];
+  onBoxClick?: (trackId: number) => void;
+  /** DIP-74: tracks drawn with a thick outline and a role label (e.g. "giver"). */
+  emphasizedTracks?: ReadonlyMap<number, string>;
 }
+
+const EMPHASIS_COLOR = "#38bdf8";
 
 const HIGHLIGHT_COLORS = { pickup: "#f97316", handover: "#e11d48" } as const;
 
@@ -65,6 +77,9 @@ export default function TrackOverlayPlayer({
   keyboardShortcuts = false,
   forecastHighlights,
   startFrame = null,
+  clickableClasses,
+  onBoxClick,
+  emphasizedTracks,
 }: TrackOverlayPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -73,6 +88,7 @@ export default function TrackOverlayPlayer({
   const [frame, setFrame] = useState(0);
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [videoSize, setVideoSize] = useState({ width: 0, height: 0 });
+  const [hoverTrackId, setHoverTrackId] = useState<number | null>(null);
 
   const { fps, frames } = data;
   const lastFrame = Math.max(0, frames - 1);
@@ -178,12 +194,17 @@ export default function TrackOverlayPlayer({
     for (const box of frameIndex.get(frame) ?? []) {
       if (!visibleTrackIds.has(box.track.id)) continue;
       const rect = sourceBoxToDisplay(box, sourceWidth, sourceHeight, content);
-      const selected = box.track.id === selectedTrackId;
+      const selected = box.track.id === selectedTrackId || box.track.id === hoverTrackId;
       const highlight = forecastHighlights?.get(frame)?.get(box.track.id);
-      const color = highlight ? HIGHLIGHT_COLORS[highlight.action] : trackColor(box.track.moving);
+      const emphasis = emphasizedTracks?.get(box.track.id);
+      const color = highlight
+        ? HIGHLIGHT_COLORS[highlight.action]
+        : emphasis
+          ? EMPHASIS_COLOR
+          : trackColor(box.track.moving);
 
       context.strokeStyle = color;
-      context.lineWidth = selected || highlight ? 4 : 2;
+      context.lineWidth = selected || highlight || emphasis ? 4 : 2;
       context.strokeRect(rect.x, rect.y, rect.width, rect.height);
       if (highlight) {
         const text = highlight.label;
@@ -197,7 +218,7 @@ export default function TrackOverlayPlayer({
         context.fillText(text, rect.x + 5, y + height / 2);
       }
 
-      const label = `#${box.track.id} ${box.track.class}`;
+      const label = emphasis ? `#${box.track.id} ${box.track.class} · ${emphasis}` : `#${box.track.id} ${box.track.class}`;
       const labelWidth = context.measureText(label).width + 10;
       const labelHeight = fontSize + 8;
       const labelY = rect.y - labelHeight >= content.y ? rect.y - labelHeight : rect.y;
@@ -206,7 +227,24 @@ export default function TrackOverlayPlayer({
       context.fillStyle = "#0f172a";
       context.fillText(label, rect.x + 5, labelY + labelHeight / 2);
     }
-  }, [data.width, data.height, frame, frameIndex, selectedTrackId, showOverlay, stageSize, videoSize, visibleTrackIds, forecastHighlights]);
+  }, [data.width, data.height, frame, frameIndex, selectedTrackId, hoverTrackId, showOverlay, stageSize, videoSize, visibleTrackIds, forecastHighlights, emphasizedTracks]);
+
+  // DIP-74: the clickable box under the pointer, in stage (CSS) pixels.
+  function boxAt(clientX: number, clientY: number): FrameBox | null {
+    const stage = stageRef.current;
+    if (!onBoxClick || !clickableClasses?.length || !showOverlay || !stage || !videoSize.width) return null;
+    const bounds = stage.getBoundingClientRect();
+    const content = containRect(bounds.width, bounds.height, videoSize.width, videoSize.height);
+    return hitTestBox(
+      frameIndex.get(frame) ?? [],
+      clientX - bounds.left,
+      clientY - bounds.top,
+      data.width || videoSize.width,
+      data.height || videoSize.height,
+      content,
+      (box) => visibleTrackIds.has(box.track.id) && clickableClasses.includes(box.track.class)
+    );
+  }
 
   function toggleFullscreen() {
     const stage = stageRef.current;
@@ -219,7 +257,11 @@ export default function TrackOverlayPlayer({
 
   return (
     <div className="player">
-      <div className="playerStage" ref={stageRef}>
+      <div
+        className="playerStage"
+        ref={stageRef}
+        onPointerMove={onBoxClick ? (event) => setHoverTrackId(boxAt(event.clientX, event.clientY)?.track.id ?? null) : undefined}
+      >
         <video
           ref={videoRef}
           src={videoUrl}
@@ -237,7 +279,18 @@ export default function TrackOverlayPlayer({
           }}
           onError={onVideoError}
         />
-        <canvas ref={canvasRef} className="overlayCanvas" />
+        {/* The canvas only takes pointer events over a clickable box, so the
+            video and its controls keep working everywhere else. */}
+        <canvas
+          ref={canvasRef}
+          className="overlayCanvas"
+          style={hoverTrackId !== null ? { pointerEvents: "auto", cursor: "pointer" } : undefined}
+          onClick={(event) => {
+            const box = boxAt(event.clientX, event.clientY);
+            if (box) onBoxClick?.(box.track.id);
+          }}
+          onPointerLeave={() => setHoverTrackId(null)}
+        />
       </div>
 
       <div className="frameControls">

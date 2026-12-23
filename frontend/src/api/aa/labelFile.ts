@@ -52,6 +52,7 @@ export function normalizeLabelFile(file: LabelFile): LabelFile {
   return {
     source_video_id,
     session_id,
+    ...(typeof file.reviewed === "boolean" ? { reviewed: file.reviewed } : {}),
     track_ids: { ...file.track_ids },
     annotations: file.annotations.map((annotation) =>
       normalizeAnnotation(annotation, { source_video_id, session_id })
@@ -61,8 +62,13 @@ export function normalizeLabelFile(file: LabelFile): LabelFile {
 
 /** JSON text of the label file exactly as it is handed to the training loader. */
 export function serializeLabelFile(file: LabelFile): string {
-  const { source_video_id, session_id, track_ids, annotations } = file;
-  return `${JSON.stringify({ source_video_id, session_id, track_ids, annotations }, null, 2)}\n`;
+  const { source_video_id, session_id, reviewed, track_ids, annotations } = file;
+  // DIP-68 `reviewed` is written only when the file already has it.
+  const body =
+    typeof reviewed === "boolean"
+      ? { source_video_id, session_id, reviewed, track_ids, annotations }
+      : { source_video_id, session_id, track_ids, annotations };
+  return `${JSON.stringify(body, null, 2)}\n`;
 }
 
 /** Suggested download name: <source_video_id>[.<annotator>].json */
