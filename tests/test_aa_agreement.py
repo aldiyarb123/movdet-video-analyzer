@@ -23,7 +23,28 @@ def test_pilot_register_keeps_handover_receiver_and_empty_negative_frames(tmp_pa
 def test_copied_label_and_duplicate_take_are_rejected(tmp_path):
     report = json.loads(EXAMPLE.read_text())
     report["labels"]["b"]["sha256"] = report["labels"]["a"]["sha256"]
+    report["labels"]["b"]["file_name"] = report["labels"]["a"]["file_name"]
     with pytest.raises(ValueError, match="same label file"):
         take_rows(report)
     with pytest.raises(ValueError, match="Multiple comparisons"):
         write_register([EXAMPLE, EXAMPLE], tmp_path)
+
+
+def test_independent_exports_with_identical_annotations_are_reported(tmp_path):
+    report = json.loads(EXAMPLE.read_text())
+    report["labels"]["b"] = {**report["labels"]["a"], "file_name": "S001_R01.b.json"}
+    pair = report["pairs"][0]
+    for field, value in list(pair.items()):
+        if field.startswith("a_"):
+            pair["b_" + field[2:]] = value
+    report["pairs"] = [pair]
+    for label in report["labels"].values():
+        label["annotations"] = 1
+    comparison = tmp_path / "comparison.json"
+    comparison.write_text(json.dumps(report))
+
+    summary = write_register([comparison], tmp_path, expected_takes=1)
+
+    assert summary["complete"] is True
+    assert summary["takes"][0]["identical_label_contents"] is True
+    assert summary["takes"][0]["absolute_contact_deltas_frames"] == [0]

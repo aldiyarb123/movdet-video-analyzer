@@ -24,7 +24,9 @@ def take_rows(report):
         raise ValueError("Both labels must refer to the same source take")
     if a["session_id"] != b["session_id"] or not a["sha256"] or not b["sha256"]:
         raise ValueError("Both exports need matching session IDs and label hashes")
-    if a["sha256"] == b["sha256"]:
+    if a["sha256"] == b["sha256"] and (
+        not a.get("file_name") or not b.get("file_name") or a["file_name"] == b["file_name"]
+    ):
         raise ValueError(f"{take_id}: the same label file was supplied twice")
     if a["validation_errors"] or b["validation_errors"]:
         raise ValueError(f"{take_id}: fix label validation errors before scoring")
@@ -59,11 +61,15 @@ def write_register(exports, destination, expected_takes=9):
     if expected_takes < 1:
         raise ValueError("Expected take count must be positive")
     takes = {}
+    identical_exports = set()
     for path in exports:
-        take_id, rows = take_rows(json.loads(path.read_text(encoding="utf-8")))
+        report = json.loads(path.read_text(encoding="utf-8"))
+        take_id, rows = take_rows(report)
         if take_id in takes:
             raise ValueError(f"Multiple comparisons for {take_id}")
         takes[take_id] = rows
+        if report["labels"]["a"]["sha256"] == report["labels"]["b"]["sha256"]:
+            identical_exports.add(take_id)
     if len(takes) > expected_takes:
         raise ValueError(f"Expected at most {expected_takes} distinct takes")
     rows = [row for take_id in sorted(takes) for row in takes[take_id]]
@@ -77,6 +83,7 @@ def write_register(exports, destination, expected_takes=9):
                 "matched_episodes": sum(row["status"] == "matched" for row in take),
                 "unmatched_episodes": sum(row["status"] != "matched" for row in take),
                 "action_agreement": all(row["action_agreement"] is True for row in take),
+                "identical_label_contents": take_id in identical_exports,
                 "absolute_contact_deltas_frames": [
                     abs(row["target_delta_frames"])
                     for row in take if row["target_delta_frames"] is not None
