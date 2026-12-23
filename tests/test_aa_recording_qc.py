@@ -162,3 +162,54 @@ def test_cli_reports_and_preserves_existing_data_on_errors(tmp_path, capsys):
     assert err.value.code == 2
     assert "partial cache" in capsys.readouterr().err
     assert out.read_bytes() == saved
+
+
+def reviewed_take(tmp_path, annotation, object_id=3, reviewed=True):
+    path = tmp_path / "reviewed.json"
+    path.write_text(json.dumps({"source_video_id": "take", "session_id": "take", "reviewed": reviewed,
+                                "track_ids": {"person_01": 1, "person_02": 2, "object_01": object_id},
+                                "annotations": [annotation]}))
+    return path
+
+
+def test_reviewed_pickup_counts_only_the_intended_track_and_history_before_contact(tmp_path):
+    from tests.aa_helpers import pickup
+
+    features = write_features(tmp_path / "f.jsonl", "take", 5.0)
+    good = reviewed_take(tmp_path, pickup("take", 3.4, 3.7))
+    check = inspect_recording("take", features, reviewed_labels=good)
+    assert check["verdict"] == "keep"
+    assert check["episode_coverage"]["episodes"][0]["usable_sample_times_s"] == [2.9, 3.0, 3.1, 3.2, 3.3]
+    wrong_track = reviewed_take(tmp_path, pickup("take", 3.4, 3.7), object_id=4)
+    check = inspect_recording("take", features, reviewed_labels=wrong_track)
+    assert check["verdict"] == "reshoot"
+    assert check["reasons"] == ["no_matching_history"]
+    too_early = reviewed_take(tmp_path, pickup("take", 2.9, 3.0))
+    assert inspect_recording("take", features, reviewed_labels=too_early)["verdict"] == "reshoot"
+
+
+def test_handover_requires_both_actor_tracks_at_receiver_contact(tmp_path):
+    from tests.aa_helpers import handover
+
+    labels = reviewed_take(tmp_path, handover("take", 1.0, 3.2, 4.0))
+    one = write_features(tmp_path / "one.jsonl", "take", 5.0, lambda i, t: [candidate(3, [2])])
+    assert inspect_recording("take", one, reviewed_labels=labels)["verdict"] == "reshoot"
+    both = write_features(tmp_path / "both.jsonl", "take", 5.0, lambda i, t: [candidate(3, [1, 2])])
+    check = inspect_recording("take", both, reviewed_labels=labels)
+    event = check["episode_coverage"]["episodes"][0]
+    assert check["verdict"] == "keep"
+    assert event["target_s"] == 3.2 and event["usable_sample_times_s"] == [2.9, 3.0, 3.1]
+
+
+def test_reviewed_negative_reports_whole_clip_scope_and_cannot_self_confirm(tmp_path):
+    from tests.aa_helpers import cancelled
+
+    features = write_features(tmp_path / "f.jsonl", "take", 3.1)
+    labels = reviewed_take(tmp_path, cancelled("take"))
+    check = inspect_recording("take", features, reviewed_labels=labels)
+    event = check["episode_coverage"]["episodes"][0]
+    assert event["target_s"] is None and event["scope"] == "whole_recording"
+    assert event["usable_sample_times_s"] == [2.9, 3.0]
+    pending = reviewed_take(tmp_path, cancelled("take"), reviewed=False)
+    with pytest.raises(ValueError, match="must be reviewed"):
+        inspect_recording("take", features, reviewed_labels=pending)

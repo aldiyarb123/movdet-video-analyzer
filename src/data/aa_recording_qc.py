@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from src.data.aa_features import cached_history_issue, read_feature_cache
+from src.data.aa_labels import ValidationReport, parse_label_file
 from src.vision.interaction_features import FeatureConfig
 
 
@@ -59,11 +60,51 @@ def extend_interval(intervals, time_s, frame_id, contiguous, max_gap_s):
     interval.update(end_s=time_s, last_frame=frame_id, ready_rows=interval["ready_rows"] + 1)
 
 
-def inspect_recording(source_id, features_path, tracks_path=None, target_class=None):
+def inspect_labelled_episodes(label_path, source_id, usable_times, horizon_s):
+    data = json.loads(Path(label_path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or data.get("source_video_id") != source_id:
+        raise ValueError("Reviewed label file must belong to this source video")
+    if data.get("reviewed") is not True:
+        raise ValueError("The label file must be reviewed before checking its episode coverage")
+    validation = ValidationReport()
+    events = parse_label_file(data, validation, source_id)
+    if not validation.ok or events is None:
+        raise ValueError("; ".join(validation.errors))
+    if not events:
+        raise ValueError("The reviewed label file has no annotated episodes")
+    results = []
+    for index, (event, annotation) in enumerate(zip(events, data["annotations"], strict=True), 1):
+        target = event.target_time
+        times = {
+            t for (obj, people, label), samples in usable_times.items()
+            if obj == event.object_track and label == annotation["object_category"]
+            and event.person_tracks.issubset(people)
+            for t in samples
+            if target is None or (t < target <= t + horizon_s + 1e-9)
+        }
+        if not event.confirmed or event.outcome == "ambiguous":
+            status = "review_required"
+        elif not times:
+            status = "no_matching_history"
+        else:
+            status = "covered"
+        results.append({
+            "index": index, "action": event.action, "status": status, "object_id": event.object_track,
+            "person_ids": sorted(event.person_tracks), "target_s": target,
+            "usable_sample_times_s": sorted(times),
+            "scope": "whole_recording" if target is None else "before_target_contact",
+        })
+    return results
+
+
+def inspect_recording(source_id, features_path, tracks_path=None, target_class=None, *,
+                      reviewed_labels=None, horizon_s=1.0):
     cache = read_feature_cache(Path(features_path), source_id)
     config = FeatureConfig(**cache.schema["config"])
     if target_class and target_class not in config.target_classes:
         raise ValueError(f"Target class {target_class!r} is outside this feature configuration")
+    if reviewed_labels is not None and (not math.isfinite(horizon_s) or horizon_s <= 0):
+        raise ValueError("The episode check needs a finite positive horizon")
     classes = (target_class,) if target_class else config.target_classes
     statuses = target_tracks(Path(tracks_path) if tracks_path is not None else None, source_id, classes)
     candidates = {}
@@ -71,6 +112,7 @@ def inspect_recording(source_id, features_path, tracks_path=None, target_class=N
     steps, max_span = cache.steps, cache.max_window_span_s
     last_ready = {}
     last_usable = {}
+    usable_times = {}
     frame_flags = Counter()
     previous_bucket = None
     origin = float(cache.frames[0]["timestamp_s"]) if cache.frames else 0
@@ -113,6 +155,8 @@ def inspect_recording(source_id, features_path, tracks_path=None, target_class=N
                 item["cached_history_issues"][issue] += 1
                 continue
             item["usable_rows"] += 1
+            if reviewed_labels is not None:
+                usable_times.setdefault(key, []).append(time_s)
             extend_interval(item["usable_intervals"], time_s, frame["frame_id"],
                             adjacent_bucket and last_usable.get(key) == index - 1, config.max_gap_s)
             last_usable[key] = index
@@ -134,10 +178,20 @@ def inspect_recording(source_id, features_path, tracks_path=None, target_class=N
         reasons = ["no_target_track"]
     else:
         reasons = ["no_candidate", "target_track_unknown"]
-    return {"schema_version": "recording-qc-v1", "source_video_id": source_id,
-            "verdict": "keep" if has_history else "reshoot", "reasons": reasons,
-            "sampled_frames": len(cache.frames), "frame_quality_flags": frame_flags,
-            "target_tracks": statuses, "candidates": all_candidates}
+    report = {"schema_version": "recording-qc-v1", "source_video_id": source_id,
+              "verdict": "keep" if has_history else "reshoot", "reasons": reasons,
+              "sampled_frames": len(cache.frames), "frame_quality_flags": frame_flags,
+              "target_tracks": statuses, "candidates": all_candidates}
+    if reviewed_labels is not None:
+        episodes = inspect_labelled_episodes(reviewed_labels, source_id, usable_times, horizon_s)
+        covered = all(episode["status"] == "covered" for episode in episodes)
+        report["episode_coverage"] = {"horizon_s": horizon_s, "episodes": episodes}
+        report["verdict"] = "keep" if covered else "reshoot"
+        if not covered:
+            report["reasons"] = (([] if has_history else reasons) + sorted({
+                episode["status"] for episode in episodes if episode["status"] != "covered"
+            }))
+    return report
 
 
 def write_report(path, report):
@@ -166,12 +220,15 @@ def main(argv=None):
     parser.add_argument("--features", type=Path, required=True, help="DIP-52 features JSONL for this original")
     parser.add_argument("--tracks", type=Path, help="optional track report from the same extraction")
     parser.add_argument("--target-class", help="only assess candidates for the intended object class")
+    parser.add_argument("--reviewed-labels", type=Path, help="optional reviewed labels bound to the extracted track IDs")
+    parser.add_argument("--horizon-s", type=float, default=1.0, help="contact forecast horizon in seconds")
     parser.add_argument("--out", required=True, type=Path, help="private JSON report path")
     args = parser.parse_args(argv)
     try:
-        if args.out.resolve() in {p.resolve() for p in (args.features, args.tracks) if p is not None}:
+        if args.out.resolve() in {p.resolve() for p in (args.features, args.tracks, args.reviewed_labels) if p is not None}:
             raise ValueError("Choose a separate report path to preserve the inputs")
-        report = inspect_recording(args.source_id, args.features, args.tracks, args.target_class)
+        report = inspect_recording(args.source_id, args.features, args.tracks, args.target_class,
+                                   reviewed_labels=args.reviewed_labels, horizon_s=args.horizon_s)
         write_report(args.out, report)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
         parser.exit(2, f"Recording quality check failed: {exc}\n")

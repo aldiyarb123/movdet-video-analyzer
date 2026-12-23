@@ -1,17 +1,15 @@
 # From recordings to a real anticipation model
 
-This guide connects the merged frame/features/camera/inference work to Alikhan's
-cache and trainer. It does not claim that a real-data model or action-quality
-result is available. The existing public bus-pan video is a transport/vision
-diagnostic; it contains no reviewed pickup/handover dataset.
+This guide connects capture, feature extraction, annotation and model training.
+Use the reviewed team recordings for training and evaluation.
 
 ## Responsibilities and current dependency
 
 | Member | Next concrete work |
 |---|---|
-| Alikhan | Organize the video batch, review labels/track mappings, assign leakage-free splits, build the cache, train and publish the versioned artifact/report |
-| Aldiyar | Run the shared extractor, check train/export/runtime compatibility, integrate the delivered artifact into file/camera inference |
-| Asylkhan | Finish the real results viewer, implement annotation UI, then render runtime forecast states and timing without fabricated predictions |
+| Aldiyar | Check recording quality, coordinate split and label review, run training and model error analysis, and prepare the Docker release |
+| Alikhan | Own the backend, model registry, notifications and reliability checks |
+| Asylkhan | Own the viewer, label comparison, model error review screen and user studies |
 | All three | Record varied episodes, annotate a common sample, resolve disagreement and review one another's PRs |
 
 The trainer is code-complete for a first experiment; real RGB data and independent
@@ -122,6 +120,17 @@ For older track exports without an embedded source ID, pass the original
   inputs (including a partial cache or mismatched source) exit nonzero and
   preserve prior reports. Re-running may refresh a QC report for the same take.
   Preserve the command, report path and reviewer decision in the shot register.
+
+After annotating the original and binding the reviewed label to the extraction's
+track IDs, add `--reviewed-labels data/aa/labels/S01_R01.json --horizon-s 1` to
+the same command. This verifies each reviewed episode. A positive episode needs
+a usable window before contact on the annotated object and actor tracks. A
+handover uses receiver contact and requires both actors in the candidate.
+Reports retain the exact usable sample times. An unrelated object or ready
+history starting at contact cannot satisfy the check. For a reviewed no-event
+episode, the existing label format does not carry a contact time. The report
+records whole-recording coverage for the annotated tracks. The person reviewing
+the clip still establishes whether the movement ended without contact.
 
 ## 3. Review timestamps and map annotation IDs to the actual tracks
 
