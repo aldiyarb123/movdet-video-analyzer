@@ -10,7 +10,7 @@ import {
   queryFromFilters,
   timezoneLabel,
 } from "./alertFilters";
-import { firstIssue } from "./alertFormat";
+import { emptyLogText, firstIssue } from "./alertFormat";
 import { forecastMomentInClip, sourceTimeAt } from "./clipTiming";
 
 describe("filters <-> URL", () => {
@@ -139,5 +139,32 @@ describe("pagination", () => {
       "/api/alerts?action=pickup&since=2026-12-10T09%3A00%3A00%2B05%3A00&limit=50&cursor=c2",
     ]);
     expect(second.next_cursor).toBeNull();
+  });
+});
+
+describe("empty log explanation (DIP-62 usability D7)", () => {
+  it("says the page is right and names a missing model", () => {
+    const text = emptyLogText({ filtered: false, logHasAlerts: false, modelState: "model_unavailable" });
+    expect(text.title).toBe("No saved alerts");
+    expect(text.lines[0]).toMatch(/right page/);
+    expect(text.lines[1]).toMatch(/No trained anticipation model is installed/);
+  });
+
+  it("with a model installed points to forecasting and Save alerts", () => {
+    const text = emptyLogText({ filtered: false, logHasAlerts: false, modelState: "available" });
+    expect(text.lines[1]).toMatch(/A model is installed/);
+  });
+
+  it("separates an empty log from filters that exclude everything", () => {
+    expect(emptyLogText({ filtered: true, logHasAlerts: true, modelState: "available" }).title).toBe("No alerts match these filters");
+    const empty = emptyLogText({ filtered: true, logHasAlerts: false, modelState: "model_unavailable" });
+    expect(empty.title).toBe("No saved alerts");
+    expect(empty.lines[0]).toMatch(/not caused by the filters/);
+  });
+
+  it("does not guess when the model status is unknown", () => {
+    const text = emptyLogText({ filtered: true, logHasAlerts: null, modelState: null });
+    expect(text.lines[0]).toMatch(/could not be checked/);
+    expect(text.lines[1]).toMatch(/could not be checked/);
   });
 });

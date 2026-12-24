@@ -55,3 +55,54 @@ export const CLIP_TEXT: Record<ClipState, string> = {
   interrupted: "Clip interrupted",
   missing: "Clip missing",
 };
+
+// DIP-62 usability fix (D7): an empty log explains itself instead of looking like
+// a wrong page. The reason is taken from the model list and, with filters, from
+// an unfiltered one-alert check; unknown inputs are said to be unknown.
+export interface EmptyLogContext {
+  /** The URL has filters. */
+  filtered: boolean;
+  /** Does the log hold any alert at all (unfiltered check); null while unknown or failed. */
+  logHasAlerts: boolean | null;
+  /** GET /api/anticipation/models state; null while unknown or failed. */
+  modelState: "available" | "model_unavailable" | null;
+}
+
+export interface EmptyLogText {
+  title: string;
+  lines: string[];
+}
+
+export function emptyLogText({ filtered, logHasAlerts, modelState }: EmptyLogContext): EmptyLogText {
+  if (filtered && logHasAlerts) {
+    return {
+      title: "No alerts match these filters",
+      lines: ["The log has saved alerts, but none match. Widen the filters or press “Clear”."],
+    };
+  }
+  let first = "This is the right page: the log is empty because no alert has been saved yet.";
+  if (filtered) {
+    first =
+      logHasAlerts === false
+        ? "The log itself is empty — this is not caused by the filters."
+        : "No alerts match these filters. Whether the log holds other alerts could not be checked.";
+  }
+  const lines = [first];
+  if (modelState === "model_unavailable") {
+    lines.push(
+      "No trained anticipation model is installed on the server, so no forecasts and no alerts can be created. " +
+        "Alerts appear here after a model is installed and a job or camera runs with forecasting and “Save alerts”."
+    );
+  } else if (modelState === "available") {
+    lines.push(
+      "A model is installed. Alerts are saved only when a job or camera runs with forecasting and “Save alerts” enabled " +
+        "(alerts can be turned off in the analysis settings)."
+    );
+  } else {
+    lines.push(
+      "The model status could not be checked. Alerts are saved only when a trained model is installed and a job or camera " +
+        "runs with forecasting and “Save alerts” enabled."
+    );
+  }
+  return { title: "No saved alerts", lines };
+}
