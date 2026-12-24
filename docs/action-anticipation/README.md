@@ -13,6 +13,7 @@ Documentation and data contracts for the Action Anticipation component.
 - [Model upload, activation and rollback API](dip-69.md)
 - [Persistent alerts, history and evidence API](dip-60.md)
 - [Forecast log, evidence review and UX check](dip-62.md)
+- [Frame-to-forecast and frame-to-alert latency benchmark](dip-79.md)
 - [Frame-accurate annotation and independent-label comparison](dip-76.md)
 - [Recovery under capture, decoding and queue failures](dip-80.md)
 - [Searchable object-event timeline](dip-74.md)

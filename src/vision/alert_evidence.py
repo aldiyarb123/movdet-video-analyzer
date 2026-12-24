@@ -81,9 +81,10 @@ def encode_clip(path, frames):
 
 class AlertSession:
     def __init__(self, store, policy, source_kind, run_id, source_id, *,
-                 encoder=encode_clip, notifier=None, _allow_test_fixture=False):
+                 encoder=encode_clip, notifier=None, on_ingest=None, _allow_test_fixture=False):
         self.store = store
         self.notifier = notifier  # DIP-73: optional Telegram delivery for NEW alerts
+        self.on_ingest = on_ingest  # DIP-79: called right after AlertStore.ingest (timing only)
         self.policy = policy if isinstance(policy, AlertSettings) else AlertSettings.model_validate(policy)
         self.source_kind, self.run_id, self.source_id = source_kind, run_id, source_id
         self.encoder, self._allow_test_fixture = encoder, _allow_test_fixture
@@ -168,6 +169,8 @@ class AlertSession:
                                        _allow_test_fixture=self._allow_test_fixture)
             if result is not None:
                 changes.append(result)
+                if self.on_ingest is not None:
+                    self.on_ingest(record, result)
         ids = [r["alert"]["id"] for r in changes]
         if self.notifier is not None:
             self._notify([r["alert"] for r in changes if r["created"]], image, jpeg)
