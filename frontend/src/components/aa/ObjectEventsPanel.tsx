@@ -100,18 +100,18 @@ function EventDetail({ event, onSeek }: { event: ObjectEvent; onSeek: (seconds: 
           Show at {formatSeconds(event.time_s)}
         </button>
         {event.alert_id && (
-          <button type="button" className="secondaryButton" onClick={() => event.alert_id && openAlert(event.alert_id)}>
+          <button type="button" className="secondaryButton" onClick={() => event.alert_id && openAlert(event.alert_id)} title="Open the saved alert with its clip and review">
             Open alert
           </button>
         )}
         {event.clip?.url ? (
-          <a className="linkButton" href={event.clip.url} target="_blank" rel="noreferrer">
+          <a className="linkButton" href={event.clip.url} target="_blank" rel="noreferrer" title="Open the evidence clip in a new tab">
             Open clip
           </a>
         ) : (
           event.clip && <span className="hint">Clip {event.clip.state}</span>
         )}
-        <a className="linkButton" href={event.viewer_url} title="Link that opens this job at the event time">
+        <a className="linkButton" href={event.viewer_url} title="Copyable link that opens this job at the event time">
           Link to this moment
         </a>
       </div>
@@ -274,7 +274,7 @@ export default function ObjectEventsPanel({
           From (s)
           <span className="inlineField">
             <input value={startText} onChange={(event) => setStartText(event.target.value)} placeholder="start" inputMode="decimal" />
-            <button type="button" className="linkButton" onClick={() => setStartText(currentTime.toFixed(2))}>
+            <button type="button" className="linkButton" onClick={() => setStartText(currentTime.toFixed(2))} title="Use the current video time as the start">
               now
             </button>
           </span>
@@ -283,7 +283,7 @@ export default function ObjectEventsPanel({
           To (s)
           <span className="inlineField">
             <input value={endText} onChange={(event) => setEndText(event.target.value)} placeholder="end" inputMode="decimal" />
-            <button type="button" className="linkButton" onClick={() => setEndText(currentTime.toFixed(2))}>
+            <button type="button" className="linkButton" onClick={() => setEndText(currentTime.toFixed(2))} title="Use the current video time as the end">
               now
             </button>
           </span>
@@ -310,9 +310,9 @@ export default function ObjectEventsPanel({
         </fieldset>
         <label className="checkLabel">
           <input type="checkbox" checked={includeUnreviewed} onChange={(event) => setIncludeUnreviewed(event.target.checked)} />
-          Include unconfirmed annotations
+          <span title="Also show annotations not yet marked as confirmed">Include unconfirmed annotations</span>
         </label>
-        <button type="button" className="primaryButton compact" disabled={Boolean(formError) || state.kind === "loading"} onClick={runSearch}>
+        <button type="button" className="primaryButton compact" disabled={Boolean(formError) || state.kind === "loading"} onClick={runSearch} title="Find events for the chosen item, interval, kinds and sources">
           Search
         </button>
       </div>

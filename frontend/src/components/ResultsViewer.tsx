@@ -336,6 +336,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                   type="button"
                   className="linkButton"
                   onClick={() => onReuseSettings(job.settings)}
+                  title="Open the upload page with this job's settings filled in"
                 >
                   Reuse these settings
                 </button>
@@ -393,7 +394,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
               <p className="errorText">The API reported no FPS; frames cannot be matched to the video.</p>
             )}
 
-            <label className="overlayToggle">
+            <label className="overlayToggle" title="Draw the tracker boxes and IDs over the video">
               <input
                 type="checkbox"
                 checked={showOverlay}
@@ -418,7 +419,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
               </div>
             ) : (
               <>
-                <label className="overlayToggle">
+                <label className="overlayToggle" title="Hide tracks that stayed in place">
                   <input
                     type="checkbox"
                     checked={movingOnly}
@@ -436,6 +437,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                           type="button"
                           className={track.id === selectedTrackId ? "trackItem selected" : "trackItem"}
                           onClick={() => selectTrack(track)}
+                          title="Select this track and jump to its first frame"
                         >
                           <div>
                             <strong>

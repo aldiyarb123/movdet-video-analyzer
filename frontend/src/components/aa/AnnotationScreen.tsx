@@ -472,13 +472,13 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
               </p>
             )}
             <div className="fileActions">
-              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading}>
+              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading} title="Store these labels on the server; object-event search then uses them">
                 {uploading ? "Saving to server…" : "Save to server"}
               </button>
-              <button type="button" className="secondaryButton" onClick={exportFile}>
+              <button type="button" className="secondaryButton" onClick={exportFile} title="Download the labels as a JSON file (the hand-off to training)">
                 Export JSON
               </button>
-              <button type="button" className="secondaryButton" onClick={() => importRef.current?.click()}>
+              <button type="button" className="secondaryButton" onClick={() => importRef.current?.click()} title="Load labels from a JSON file into this screen">
                 Import JSON…
               </button>
               <input
@@ -488,10 +488,10 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
                 className="hiddenInput"
                 onChange={(event) => void importFile(event.target.files?.[0])}
               />
-              <button type="button" className="secondaryButton" onClick={onCompare}>
+              <button type="button" className="secondaryButton" onClick={onCompare} title="Compare two label files of this recording made by different people">
                 Compare independent labels…
               </button>
-              <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()}>
+              <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()} title="Delete the unsaved local draft of this job (asks first)">
                 Discard draft
               </button>
             </div>
@@ -540,9 +540,9 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
           <section className="resultsCard">
             <h2>Episodes</h2>
             <div className="fileActions">
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("pickup")}>+ Pickup</button>
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("handover")}>+ Handover</button>
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("no_event")}>+ No event</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("pickup")} title="Add a pickup episode; then set its times with “Set = frame”">+ Pickup</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("handover")} title="Add a handover episode; then set its times with “Set = frame”">+ Handover</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("no_event")} title="Add an episode where nothing was picked up or handed over">+ No event</button>
             </div>
             {file.annotations.length === 0 && <p className="emptyText">No episodes yet.</p>}
             <ul className="episodeList">
