@@ -24,6 +24,8 @@ import { highlightsByFrame } from "./aa/forecastHighlights";
 import ObjectEventsPanel from "./aa/ObjectEventsPanel";
 import { OBJECT_CLASSES } from "../api/aa/objectEvents";
 import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSummaryPanel";
+import { openAlertLog } from "../navigation";
+import { queryFromFilters } from "./alerts/alertFilters";
 import { frameAtTime } from "./overlayGeometry";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
 import "./ResultsViewer.css";
@@ -236,6 +238,17 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           {isDone && onAnnotate && (
             <button className="backButton" onClick={onAnnotate}>
               Annotate interactions →
+            </button>
+          )}
+          {isDone && (
+            // DIP-62 usability fix (D8, D9): the export lives in the alert log; this opens it filtered to the job.
+            <button
+              type="button"
+              className="backButton"
+              onClick={() => openAlertLog(queryFromFilters({ run_id: jobId }))}
+              title="Open the alert log filtered to this job, where its alerts can be downloaded as CSV"
+            >
+              ⬇ Export this job&apos;s alerts (CSV)
             </button>
           )}
           {onBack && (

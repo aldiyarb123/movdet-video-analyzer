@@ -248,8 +248,11 @@ export default function AlertLog({ query }: AlertLogProps) {
             Clear
           </button>
         </div>
-        <ExportPanel filters={filters} disabled={Boolean(error) || alerts === null} />
       </form>
+
+      <section className="resultsCard">
+        <ExportPanel filters={filters} disabled={Boolean(error) || alerts === null} />
+      </section>
 
       <section className="resultsCard">
         {error && (
