@@ -63,6 +63,11 @@ round is 3–5 people who currently review footage in the chosen setting. This i
 small discovery round, not a representative market study. Record the actual
 sample and limitations. Do not invent interviews to fill a report.
 
+First round (DIP-78): an anonymous written questionnaire on 23 December 2026 with three
+counted respondents, not an oral interview. Results, limits and proposed changes are in
+[dip-78-interviews-sus.md](../action-anticipation/dip-78-interviews-sus.md). The values in
+the threshold table below stay pending.
+
 Ask about a recent real task before showing the proposed model:
 
 1. What happened the last time you had to find a person–object interaction?
