@@ -49,7 +49,7 @@ codec (H.264 MP4 is safe; MPEG-4 Part 2 `mp4v` files are not played by Chrome).
 
 ## Interaction annotation (DIP-50)
 
-Open a finished job and press **Annotate interactions** (`#/jobs/<id>/annotate`).
+Open a finished job and press **Mark moments (annotate)** (`#/jobs/<id>/annotate`).
 Create the job with `person` and `laptop`/`backpack`/`suitcase` so that the
 objects have tracks.
 

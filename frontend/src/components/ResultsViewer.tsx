@@ -236,8 +236,14 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
         </div>
         <div className="headingActions">
           {isDone && onAnnotate && (
-            <button className="backButton" onClick={onAnnotate}>
-              Annotate interactions →
+            // DIP-62 usability fix (D10–D12): the way to annotation is the main action of the heading.
+            <button
+              type="button"
+              className="primaryButton compact"
+              onClick={onAnnotate}
+              title="Open the annotation screen to mark pickup/handover moments frame by frame"
+            >
+              ✎ Mark moments (annotate) →
             </button>
           )}
           {isDone && (
