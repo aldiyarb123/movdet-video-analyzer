@@ -1,7 +1,7 @@
 // Annotation ID <-> tracker ID bindings (the label file's track_ids).
 
 import { useState } from "react";
-import type { Track } from "../../api/jobs";
+import { trackName, type Track } from "../../api/jobs";
 
 interface IdBindingsProps {
   trackIds: Record<string, number>;
@@ -30,7 +30,7 @@ function trackLabel(track: Track, fps: number): string {
   const span = fps > 0
     ? `${(track.first_frame / fps).toFixed(1)}–${(track.last_frame / fps).toFixed(1)} s`
     : `frames ${track.first_frame}–${track.last_frame}`;
-  return `#${track.id} ${track.class} · ${span}`;
+  return `${trackName(track)} · ${span}`;
 }
 
 function suggestId(className: string, existing: Record<string, number>): string {
@@ -78,8 +78,7 @@ export default function IdBindings({
   return (
     <div className="bindings">
       <p className="hint">
-        Bind each participant and object ID (e.g. <code>person_01</code>, <code>laptop_01</code>) to the
-        tracker ID it has in this recording. Keep one ID per real person or object.
+        Choose the people and items you want to use when marking an event.
       </p>
 
       {entries.length === 0 && <p className="emptyText">No IDs yet.</p>}

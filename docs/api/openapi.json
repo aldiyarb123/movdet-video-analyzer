@@ -1340,6 +1340,186 @@
         }
       }
     },
+    "/api/notifications/telegram": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Get Settings",
+        "description": "Current settings and whether MOVDET_TELEGRAM_BOT_TOKEN is set (bool only).",
+        "operationId": "get_settings_api_notifications_telegram_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Get Settings Api Notifications Telegram Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Put Settings",
+        "description": "Replace the settings; written atomically to <alerts_root>/telegram.json.",
+        "operationId": "put_settings_api_notifications_telegram_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Put Settings Api Notifications Telegram Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid settings"
+          }
+        }
+      }
+    },
+    "/api/notifications/telegram/test": {
+      "post": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Send Test",
+        "description": "Send a text message to the configured recipient now (works while alerts are disabled).",
+        "operationId": "send_test_api_notifications_telegram_test_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Send Test Api Notifications Telegram Test Post"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "token_missing or chat_id_missing"
+          },
+          "429": {
+            "description": "rate_limited"
+          },
+          "502": {
+            "description": "Telegram delivery failed (error code only)"
+          }
+        }
+      }
+    },
+    "/api/notifications/telegram/deliveries": {
+      "get": {
+        "tags": [
+          "notifications"
+        ],
+        "summary": "Deliveries",
+        "description": "Delivery decisions, newest first. Contains no token, URL or message text.",
+        "operationId": "deliveries_api_notifications_telegram_deliveries_get",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Alert Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "sending",
+                    "sent",
+                    "filtered",
+                    "rate_limited",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Deliveries Api Notifications Telegram Deliveries Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/annotations": {
       "put": {
         "tags": [
@@ -1494,24 +1674,30 @@
           },
           {
             "name": "start_s",
-              "title": "Alert Id"
-            }
-          },
-          {
-            "name": "status",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "sending",
-                    "sent",
-                    "filtered",
-                    "rate_limited",
-                    "failed"
-                  ],
-                  "type": "string"
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start S"
+            }
+          },
+          {
+            "name": "end_s",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
                 },
                 {
                   "type": "null"
@@ -2451,6 +2637,23 @@
             "title": "Backend",
             "description": "yolo = main pipeline, mog2 = baseline B0",
             "default": "yolo"
+          },
+          "single_object_class": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "laptop",
+                  "backpack",
+                  "suitcase"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Single Object Class",
+            "description": "File analysis only. Reuse one object identity when the recording contains one item of this class."
           },
           "motion": {
             "$ref": "#/components/schemas/MotionSettings"
@@ -4061,6 +4264,17 @@
             "type": "array",
             "title": "Boxes",
             "description": "[frame, x, y, w, h] per observation"
+          },
+          "display_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Label"
           }
         },
         "type": "object",

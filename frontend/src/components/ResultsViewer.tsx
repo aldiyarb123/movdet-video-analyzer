@@ -7,6 +7,7 @@ import {
   getHealth,
   getTracks,
   jobVideoUrl,
+  trackName,
   watchJob,
   type AnalysisSettings,
   type Job,
@@ -104,7 +105,12 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     if (!isDone) return;
     const abort = new AbortController();
     getTracks(jobId, abort.signal).then(
-      (data) => setTracks(data),
+      (data) => {
+        if (abort.signal.aborted) return;
+        setTracks(data);
+        const namedObject = data.tracks.find((track) => track.display_label);
+        setSearchObjectId(namedObject?.id ?? null);
+      },
       (error: unknown) => {
         if (abort.signal.aborted) return;
         setTracksError(error instanceof ApiError ? error : new ApiError("invalid_response", String(error)));
@@ -241,11 +247,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     <div className="resultsPage">
       <div className="resultsHeading">
         <div>
-          <h1>Results Viewer</h1>
-          <p>
-            Job <code>{jobId}</code>
-            {job && <> · {job.filename}</>}
-          </p>
+          <h1>Review video</h1>
+          {job && <p>{job.filename}</p>}
         </div>
         <div className="headingActions">
           {isDone && onAnnotate && (
@@ -256,10 +259,10 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
               onClick={onAnnotate}
               title="Open the annotation screen to mark pickup/handover moments frame by frame"
             >
-              ✎ Mark moments (annotate) →
+              Mark an event
             </button>
           )}
-          {isDone && (
+          {isDone && job?.settings.alerts?.enabled && (
             // DIP-62 usability fix (D8, D9): the export lives in the alert log; this opens it filtered to the job.
             <button
               type="button"
@@ -272,7 +275,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           )}
           {onBack && (
             <button className="backButton" onClick={onBack}>
-              ← Back to Upload
+              New video
             </button>
           )}
         </div>
@@ -295,7 +298,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           <>
             <div className="statusRow">
               <span className={`statusBadge status-${job.status}`}>{STATUS_LABELS[job.status]}</span>
-              <div
+              {!isDone && <div
                 className="progressBar"
                 role="progressbar"
                 aria-valuemin={0}
@@ -303,8 +306,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 aria-valuenow={progress}
               >
                 <div className={`progressFill status-${job.status}`} style={{ width: `${progress}%` }} />
-              </div>
-              <span className="progressText">{progress}%</span>
+              </div>}
+              {!isDone && <span className="progressText">{progress}%</span>}
               {canCancel && (
                 <button type="button" className="secondaryButton" onClick={handleCancel} disabled={cancelling}>
                   {cancelling ? "Cancelling…" : "Cancel"}
@@ -329,7 +332,9 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 ({job.summary.tracks_moving} moving)
               </p>
             )}
-            <div className="settingsRow">
+            <details className="reviewDetails">
+              <summary>Analysis settings</summary>
+              <div className="settingsRow">
               <span className="hint">
                 Settings: {job.settings.classes.join(", ")} · features{" "}
                 {job.settings.features?.enabled ? `on (${job.settings.features.target_classes.join(", ")})` : "off"} ·
@@ -354,7 +359,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                   Reuse these settings
                 </button>
               )}
-            </div>
+              </div>
+            </details>
           </>
         )}
       </section>
@@ -404,11 +410,6 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
               </p>
             )}
 
-            <div className="videoInformation">
-              <span>
-                Source {tracks.width}×{tracks.height} · {tracks.fps.toFixed(2)} FPS · {tracks.frames} frames
-              </span>
-            </div>
             {!(tracks.fps > 0) && (
               <p className="errorText">The API reported no FPS; frames cannot be matched to the video.</p>
             )}
@@ -423,8 +424,23 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
             </label>
           </section>
 
-          <section className="resultsCard">
-            <h2>Tracks</h2>
+          <div className="reviewSide">
+            <ObjectEventsPanel
+              jobId={jobId}
+              tracks={tracks}
+              currentTime={currentTime}
+              objectId={searchObjectId}
+              onObjectChange={chooseSearchObject}
+              onSeek={seekToTime}
+              onHighlight={setEventHighlight}
+              personHintId={personHintId}
+              itemsInFrame={tracks.tracks.filter(
+                (track) => (OBJECT_CLASSES as readonly string[]).includes(track.class) && isInCurrentFrame(track)
+              )}
+              onDismissPersonHint={() => setPersonHintId(null)}
+            />
+          <details className="resultsCard reviewDetails">
+            <summary>Detected objects · {tracks.tracks.length}</summary>
 
             {isEmpty ? (
               <div className="emptyResult">
@@ -460,12 +476,11 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                         >
                           <div>
                             <strong>
-                              #{track.id} {track.class}
+                              {trackName(track)}
                               {isInCurrentFrame(track) && <span className="inFrame"> · in frame</span>}
                             </strong>
                             <p>
                               {formatSeconds(track.first_frame, tracks.fps)} – {formatSeconds(track.last_frame, tracks.fps)}
-                              {" "}· {track.boxes.length} boxes
                             </p>
                           </div>
                           <span className={tag.className}>{tag.text}</span>
@@ -477,25 +492,9 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 {visibleTracks.length === 0 && <p className="emptyText">No moving objects in this result.</p>}
               </>
             )}
-          </section>
+          </details>
+          </div>
         </div>
-      )}
-
-      {isDone && tracks && (
-        <ObjectEventsPanel
-          jobId={jobId}
-          tracks={tracks}
-          currentTime={currentTime}
-          objectId={searchObjectId}
-          onObjectChange={chooseSearchObject}
-          onSeek={seekToTime}
-          onHighlight={setEventHighlight}
-          personHintId={personHintId}
-          itemsInFrame={tracks.tracks.filter(
-            (track) => (OBJECT_CLASSES as readonly string[]).includes(track.class) && isInCurrentFrame(track)
-          )}
-          onDismissPersonHint={() => setPersonHintId(null)}
-        />
       )}
 
       {isDone && anticipationOn && forecasts && (

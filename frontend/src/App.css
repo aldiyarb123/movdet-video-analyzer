@@ -633,6 +633,30 @@ select {
   text-decoration: underline;
 }
 
+.headerTools {
+  position: relative;
+}
+
+.headerToolsList {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  min-width: 155px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 8px 22px #0f172a1a;
+  color: #0f172a;
+}
+
+.headerToolsList button {
+  text-align: left;
+}
+
 /* DIP-62 usability fix (D1): the list of processed videos, opened from the header. */
 .historyCard.focused {
   border: 2px solid #2563eb;

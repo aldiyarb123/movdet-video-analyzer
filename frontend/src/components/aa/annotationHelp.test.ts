@@ -25,8 +25,8 @@ describe("annotation help", () => {
 
   it("names the real controls in order", () => {
     expect(ANNOTATION_HELP_STEPS).toHaveLength(4);
-    expect(ANNOTATION_HELP_STEPS[1]).toMatch(/\+ Pickup, \+ Handover or \+ No event/);
+    expect(ANNOTATION_HELP_STEPS[1]).toMatch(/Pick up an item, Hand over an item or No event/);
     expect(ANNOTATION_HELP_STEPS[2]).toMatch(/Set = frame N/);
-    expect(ANNOTATION_HELP_STEPS[3]).toMatch(/Save to server.*Export JSON/);
+    expect(ANNOTATION_HELP_STEPS[3]).toMatch(/Save events.*Recording details and export/);
   });
 });

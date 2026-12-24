@@ -31,8 +31,8 @@ export function dismissAnnotationHelp(store: Store | null = defaultStore()): voi
 }
 
 export const ANNOTATION_HELP_STEPS: readonly string[] = [
-  "Find the frame: play the video or drag its progress bar, then step with ← / → (one frame) or Shift + ← / → (ten frames).",
-  "Add an episode under “Episodes”: + Pickup, + Handover or + No event.",
-  "In the episode, press “Set = frame N” next to first contact (and completion) to mark the current frame.",
-  "Keep the result: “Save to server” for search, or “Export JSON” for training.",
+  "Find the moment in the video. Use ← and → to move one frame at a time.",
+  "Under Add an event, choose Pick up an item, Hand over an item or No event.",
+  "Choose the people and the item. Use Set = frame N to mark the current frame.",
+  "Choose Save events, or open Recording details and export to download the labels.",
 ];

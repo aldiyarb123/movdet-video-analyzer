@@ -64,6 +64,8 @@ class AnalysisSettings(BaseModel):
     confidence: float = Field(0.35, ge=0.05, le=0.95)
     tracker: Literal["bytetrack", "botsort"] = "bytetrack"
     backend: Literal["yolo", "mog2"] = Field("yolo", description="yolo = main pipeline, mog2 = baseline B0")
+    single_object_class: Literal["laptop", "backpack", "suitcase"] | None = Field(
+        None, description="File analysis only. Reuse one object identity when the recording contains one item of this class.")
     motion: MotionSettings = Field(default_factory=MotionSettings)
     features: FeatureSettings = Field(default_factory=FeatureSettings)
     anticipation: AnticipationSettings = Field(default_factory=AnticipationSettings)
@@ -71,6 +73,10 @@ class AnalysisSettings(BaseModel):
 
     @model_validator(mode="after")
     def _feature_inputs(self):
+        if self.single_object_class is not None and (
+            self.backend != "yolo" or self.single_object_class not in self.classes
+        ):
+            raise ValueError("single_object_class must be a selected class in a YOLO analysis")
         if self.alerts.enabled and not self.anticipation.enabled:
             raise ValueError("alerts require anticipation.enabled=true")
         if self.anticipation.enabled and not self.features.enabled:
@@ -149,6 +155,7 @@ class Track(BaseModel):
     moving: bool | None = None
     displacement_px: float | None = None
     boxes: list[list[int]] = Field(description="[frame, x, y, w, h] per observation")
+    display_label: str | None = None
 
 
 class TracksResponse(BaseModel):
