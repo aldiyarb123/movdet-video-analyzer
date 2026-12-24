@@ -8,7 +8,7 @@ Diagrams (editable sources in `diagrams/src/`, exports in `diagrams/export/`):
 | 2 | Use case | [02-use-case.dot](../diagrams/src/02-use-case.dot) | [SVG](../diagrams/export/02-use-case.svg) · [PNG](../diagrams/export/02-use-case.png) |
 | 3 | Components (solid = built, dashed = planned) | [03-component.dot](../diagrams/src/03-component.dot) | [SVG](../diagrams/export/03-component.svg) · [PNG](../diagrams/export/03-component.png) |
 | 4 | Job sequence (upload to export) | [04-job-sequence.mmd](../diagrams/src/04-job-sequence.mmd) | [SVG](../diagrams/export/04-job-sequence.svg) · [PNG](../diagrams/export/04-job-sequence.png) |
-| 5 | Deployment (docker compose, planned) | [05-deployment.dot](../diagrams/src/05-deployment.dot) | [SVG](../diagrams/export/05-deployment.svg) · [PNG](../diagrams/export/05-deployment.png) |
+| 5 | Deployment (Docker Compose) | [05-deployment.dot](../diagrams/src/05-deployment.dot) | [SVG](../diagrams/export/05-deployment.svg) · [PNG](../diagrams/export/05-deployment.png) |
 
 Regenerate: `dot -Tsvg diagrams/src/03-component.dot -o diagrams/export/03-component.svg` (Graphviz) and `mmdc -i diagrams/src/04-job-sequence.mmd -o diagrams/export/04-job-sequence.svg` (Mermaid CLI).
 
@@ -32,7 +32,7 @@ The export report in code uses times in seconds (`first_time_s`, `last_time_s`);
 
 ## 7.1 Architectural overview
 
-A web UI talks to a REST backend. Uploads are stored on disk; analysis is an asynchronous job placed on a Redis queue and executed by a vision worker (decode → detect → track → motion filter → extract). Progress reaches the browser through Server-Sent Events. Results (tracks, crops, clips, report) are stored in PostgreSQL and the file store and served by the results service.
+The Compose web service serves the viewer and proxies its API requests to FastAPI. Uploads go to the shared data volume. The API runs analysis asynchronously in its job pool (decode → detect → track → motion filter → extract). The job pool can also run action anticipation when a compatible model is enabled. The browser receives progress through Server-Sent Events. The API serves job metadata, tracks, crops, clips and reports from files in the data volume.
 
 ## 7.2 Components
 
@@ -40,9 +40,9 @@ A web UI talks to a REST backend. Uploads are stored on disk; analysis is an asy
 |---|---|---|---|
 | Frontend (React + TS) | Upload, settings, progress, results viewer with canvas overlay, history, export buttons | FR-01, 02, 09–12 | Asylkhan |
 | Backend API (FastAPI) | Validation, jobs, results, export, OpenAPI docs | FR-01–03, 11–14, NFR-08 | Aldiyar |
-| Job queue (Redis + RQ) | Decouples requests from long processing, carries progress | FR-03, 13 | Aldiyar |
+| API job pool | Runs asynchronous video jobs and records progress | FR-03, 13 | Aldiyar |
 | Vision worker | Decoder, detector, tracker, motion filter, extractor | FR-04–08, NFR-01 | Aldiyar |
-| Storage | PostgreSQL for metadata; file store for media | FR-12 | Aldiyar, Alikhan |
+| Storage | Job metadata and media on disk, SQLite alert history, persisted model registry | FR-12 | Aldiyar, Alikhan |
 | Evaluation tool | Baseline B0, metrics, reports | FR-15, NFR-09 | Alikhan |
 
 ## 7.3 Core data (draft)
@@ -103,7 +103,7 @@ A track is *moving* if the straight-line displacement of its center within the c
 |---|---|
 | Performance | Smallest sufficient model, frame skipping option, batch decoding, benchmark in CI later |
 | Privacy | Local processing only, no external calls during analysis |
-| Reliability | Isolated worker process, job states, timeouts, cleanup on failure |
+| Reliability | Job states, timeouts, cleanup on failure |
 | Security | Upload validation, size limits, sanitised names, `.env` for secrets |
 | Maintainability | Detector and tracker behind interfaces, so models are replaceable |
 
@@ -114,3 +114,14 @@ Every use case UC1–UC12 maps to at least one component and requirement: UC1 �
 ## 7.9 Decisions
 
 [ADR-0001 Detector and tracker](adr/0001-detector-and-tracker.md) · [ADR-0002 Asynchronous job processing](adr/0002-async-job-processing.md) · [ADR-0003 Definition of moving](adr/0003-moving-definition.md)
+
+
+## Model startup in Docker
+
+The web container serves the React viewer and forwards API calls to FastAPI.
+With the model Compose override, the API container mounts a reviewed artifact
+read-only, verifies the manifest, weight digest and CPU load, then installs
+and activates it through the existing model registry before serving requests.
+The registry persists under `/data/models`; uploads, analyses and alerts keep
+using `/data`. An invalid artifact or reused ID with different content prevents
+startup. The base Compose file starts without an explicit model selection.
