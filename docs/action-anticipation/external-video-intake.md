@@ -5,6 +5,10 @@ check on seven publicly available examples. These runs check the input and
 features. The sample footage and unreviewed label templates stay outside the
 team's training and held-out evaluation sets.
 
+The [DIP-65 CSV](../evidence/dip-65-public-video-checks.csv) covers 40 later
+intake checks. The [dataset guide](datasets.md) records the download sources
+and reproduction commands.
+
 | Example | Sampled frames | Usable histories | Intake result |
 |---|---:|---:|---|
 | [HOH public example sequences 01–03](https://tars-home.github.io/hohdataset/#example-video-sequences) | 72 / 67 / 83 | 0 / 0 / 0 | No laptop, backpack or suitcase track on these examples |

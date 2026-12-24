@@ -1,0 +1,32 @@
+{
+  "source_video_id": "SIM-TRAIN-01_handover",
+  "session_id": "SIM-TRAIN-01",
+  "reviewed": true,
+  "track_ids": {
+    "actor_a": 1,
+    "actor_b": 2,
+    "backpack_01": 3
+  },
+  "annotations": [
+    {
+      "source_video_id": "SIM-TRAIN-01_handover",
+      "session_id": "SIM-TRAIN-01",
+      "participant_ids": [
+        "actor_a",
+        "actor_b"
+      ],
+      "object_id": "backpack_01",
+      "object_category": "backpack",
+      "action": "handover",
+      "contact_time": 3.8,
+      "completion_time": 6.7,
+      "visibility": "clear",
+      "outcome": "completed",
+      "annotation_status": "confirmed",
+      "notes": "Scripted scene timing and identities. Synthetic diagnostics only.",
+      "giver_id": "actor_a",
+      "receiver_id": "actor_b",
+      "receiver_contact_time": 6.0
+    }
+  ]
+}

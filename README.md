@@ -11,6 +11,8 @@ The [local n8n learning lab](n8n/README.md) executes the implemented data cache,
 baseline and GRU training stages with saved node outputs, commands and provenance.
 See the [project problem and team playbook](docs/orchestration/README.md) for the
 current implementation state, responsibilities and remaining real-data evidence.
+See the [dataset guide](docs/action-anticipation/datasets.md) for the bundled
+synthetic pilot, DIP-65 results, and commands for working with external sources.
 The pre-defense planning sections below retain their original scope and proposed
 technology choices; use the current lab and integration guides for runnable work.
 
