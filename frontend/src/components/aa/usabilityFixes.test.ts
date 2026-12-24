@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectEvent } from "../../api/aa/objectEvents";
 import { parseRoute } from "../../navigation";
+import { trackAbsenceNote } from "../trackPresence";
 import { eventSentence, personSelectionHint } from "./objectEventTimeline";
 
 describe("person selection hint (D3)", () => {
@@ -50,5 +51,29 @@ describe("recent analyses route (D1)", () => {
   it("opens the upload page at the list of processed videos", () => {
     expect(parseRoute("#/recent")).toEqual({ page: "upload", recent: true });
     expect(parseRoute("#/")).toEqual({ page: "upload" });
+  });
+});
+
+describe("track absence note (D6)", () => {
+  const track = {
+    id: 4, class: "person", first_frame: 10, last_frame: 30, moving: true, displacement_px: 50,
+    boxes: [10, 11, 12, 20, 30].map((f) => [f, 0, 0, 1, 1] as [number, number, number, number, number]),
+  };
+
+  it("is silent when the box is in the frame", () => {
+    expect(trackAbsenceNote(track, 11, 10)).toBeNull();
+  });
+
+  it("explains before, inside a gap and after the track", () => {
+    expect(trackAbsenceNote(track, 2, 10)).toBe("Track #4 (person) not detected in this frame — it first appears at 1.00 s.");
+    expect(trackAbsenceNote(track, 15, 10)).toBe(
+      "Track #4 (person) not detected in this frame — the detector missed it here (for example, hidden or blurred). " +
+        "Last seen at 1.20 s, seen again at 2.00 s."
+    );
+    expect(trackAbsenceNote(track, 40, 10)).toBe("Track #4 (person) not detected in this frame — it was last seen at 3.00 s.");
+  });
+
+  it("falls back to frame numbers without FPS", () => {
+    expect(trackAbsenceNote(track, 40, 0)).toMatch(/last seen at frame 30/);
   });
 });

@@ -27,6 +27,7 @@ import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSumma
 import { openAlertLog } from "../navigation";
 import { queryFromFilters } from "./alerts/alertFilters";
 import { frameAtTime } from "./overlayGeometry";
+import { trackAbsenceNote } from "./trackPresence";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
 import "./ResultsViewer.css";
 
@@ -230,6 +231,9 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     return track.boxes.some(([frame]) => frame === currentFrame);
   }
 
+  const selectedTrack = tracks?.tracks.find((track) => track.id === selectedTrackId) ?? null;
+  const absenceNote =
+    selectedTrack && tracks && showOverlay ? trackAbsenceNote(selectedTrack, currentFrame, tracks.fps) : null;
   const canCancel = job?.status === "queued" || job?.status === "running";
   const progress = Math.round((job?.progress ?? 0) * 100);
 
@@ -392,6 +396,12 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 onBoxClick={selectItemBox}
                 emphasizedTracks={eventHighlight ?? undefined}
               />
+            )}
+
+            {absenceNote && (
+              <p className="trackAbsence" role="status">
+                {absenceNote}
+              </p>
             )}
 
             <div className="videoInformation">
