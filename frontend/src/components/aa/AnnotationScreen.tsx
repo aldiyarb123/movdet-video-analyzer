@@ -15,6 +15,7 @@ import {
   saveLocalDraft,
   type OpenedSource,
 } from "../../api/aa/annotations";
+import { ANNOTATION_HELP_STEPS, dismissAnnotationHelp, shouldShowAnnotationHelp } from "./annotationHelp";
 import { exportFileName, normalizeAnnotation, normalizeLabelFile, parseLabelFile, serializeLabelFile } from "../../api/aa/labelFile";
 import { OUTCOMES_BY_ACTION, type AaAction, type Annotation, type LabelFile } from "../../api/aa/types";
 import { hasErrors, validateLabelFile, type ValidationIssue } from "../../api/aa/validation";
@@ -98,6 +99,7 @@ function summary(annotation: Annotation): string {
 }
 
 export default function AnnotationScreen({ jobId, onBack, onCompare }: AnnotationScreenProps) {
+  const [showHelp, setShowHelp] = useState(() => shouldShowAnnotationHelp());
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -403,10 +405,38 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
             {(tracks.frames / (tracks.fps || 1)).toFixed(2)} s
           </p>
         </div>
-        <button className="backButton" onClick={onBack}>
-          ← Back to results
-        </button>
+        <div className="headingActions">
+          {!showHelp && (
+            <button type="button" className="linkButton" onClick={() => setShowHelp(true)} title="Show the short guide again">
+              ? How to mark a moment
+            </button>
+          )}
+          <button className="backButton" onClick={onBack}>
+            ← Back to results
+          </button>
+        </div>
       </div>
+
+      {showHelp && (
+        <section className="resultsCard annotationHelp" role="note" aria-label="How to mark a moment">
+          <h2>How to mark a moment</h2>
+          <ol>
+            {ANNOTATION_HELP_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            className="primaryButton compact"
+            onClick={() => {
+              dismissAnnotationHelp();
+              setShowHelp(false);
+            }}
+          >
+            Got it
+          </button>
+        </section>
+      )}
 
       <div className="annotationLayout">
         <section className="resultsCard playerColumn">
