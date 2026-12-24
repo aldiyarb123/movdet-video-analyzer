@@ -1,7 +1,8 @@
 // Shared header with the main navigation (DIP-62 adds the alert log link,
-// DIP-76 the label comparison, DIP-75 the search-time study, DIP-62 recent analyses).
+// DIP-76 the label comparison, DIP-75 the search-time study, DIP-77 the error review,
+// DIP-62 recent analyses).
 
-import { openAlertLog, openComparison, openRecentAnalyses, openStudy, openUpload } from "../navigation";
+import { openAlertLog, openComparison, openErrorReview, openRecentAnalyses, openStudy, openUpload } from "../navigation";
 
 interface AppHeaderProps {
   tag: string;
@@ -40,6 +41,9 @@ export default function AppHeader({ tag, navigation = true }: AppHeaderProps) {
         </button>
         <button type="button" className="headerLink" onClick={() => openComparison()}>
           Compare labels
+        </button>
+        <button type="button" className="headerLink" onClick={openErrorReview}>
+          Model errors
         </button>
         <button type="button" className="headerLink" onClick={openStudy}>
           Search study
