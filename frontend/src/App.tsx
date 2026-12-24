@@ -30,6 +30,7 @@ import CameraSessionCard from "./components/CameraSessionCard";
 import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
+import ErrorReviewScreen from "./components/aa/ErrorReviewScreen";
 import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
 import LabelComparisonScreen from "./components/aa/LabelComparisonScreen";
 import LiveCameraView from "./components/live/LiveCameraView";
@@ -280,6 +281,19 @@ function App() {
             jobId={jobId}
             onBack={jobId ? () => openAnnotation(jobId) : null}
           />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-77: Missed events and false alerts from an imported error file
+  if (route.page === "errors") {
+    return (
+      <div className="app">
+        <AppHeader tag="Model Errors · DIP-77" />
+
+        <main className="container wideContainer">
+          <ErrorReviewScreen />
         </main>
       </div>
     );
