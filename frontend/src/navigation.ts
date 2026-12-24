@@ -3,6 +3,10 @@
 // "#/alerts?<filters>" the alert log and "#/alerts/<id>?<filters>" one alert
 // (DIP-62); anything else is the upload page. "#/jobs/<id>?t=<seconds>" opens a
 // job at a source time (used by the alert log for file alerts).
+// "#/compare" compares two independent label files (DIP-76); "#/compare?job=<id>"
+// takes the frame rate and video from that job.
+// "#/study" is the DIP-75 search-time study (facilitator setup, runs, results).
+// "#/errors" reviews missed events and false alerts from an imported error file (DIP-77).
 // The hash survives page reloads; the last opened job is also kept in localStorage.
 
 import { useSyncExternalStore } from "react";
@@ -13,7 +17,10 @@ export type Route =
   | { page: "annotate"; jobId: string }
   | { page: "camera"; cameraId: string }
   | { page: "alerts"; query: string }
-  | { page: "alert"; alertId: string; query: string };
+  | { page: "alert"; alertId: string; query: string }
+  | { page: "compare"; jobId: string | null }
+  | { page: "study" }
+  | { page: "errors" };
 
 const LAST_JOB_KEY = "motionscope.lastJobId";
 
@@ -32,6 +39,9 @@ export function parseRoute(hash: string): Route {
   const camera = /^#\/cameras\/([^/?#]+)$/.exec(path);
   if (camera) return { page: "camera", cameraId: decodeURIComponent(camera[1]) };
   if (path === "#/alerts") return { page: "alerts", query };
+  if (path === "#/compare") return { page: "compare", jobId: new URLSearchParams(query).get("job") || null };
+  if (path === "#/study") return { page: "study" };
+  if (path === "#/errors") return { page: "errors" };
   const alert = /^#\/alerts\/([^/?#]+)$/.exec(path);
   if (alert) return { page: "alert", alertId: decodeURIComponent(alert[1]), query };
   return { page: "upload" };
@@ -76,6 +86,21 @@ export function openAlertLog(query = ""): void {
 /** DIP-62: one alert; the log filters are kept for "back". */
 export function openAlert(alertId: string, query = ""): void {
   window.location.hash = `#/alerts/${encodeURIComponent(alertId)}${query ? `?${query}` : ""}`;
+}
+
+/** DIP-76: comparison of two independent label files, optionally with a job's video and FPS. */
+export function openComparison(jobId: string | null = null): void {
+  window.location.hash = jobId ? `#/compare?job=${encodeURIComponent(jobId)}` : "#/compare";
+}
+
+/** DIP-75: search-time study. */
+export function openStudy(): void {
+  window.location.hash = "#/study";
+}
+
+/** DIP-77: review of missed events and false alerts. */
+export function openErrorReview(): void {
+  window.location.hash = "#/errors";
 }
 
 export function openUpload(): void {

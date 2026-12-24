@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { frameToSeconds, secondsToFrame } from "../api/aa/time";
 import type { Track } from "../api/jobs";
 import {
   buildFrameIndex,
@@ -58,6 +59,60 @@ describe("frameAtTime / timeForFrame", () => {
     for (const fps of [24, 25, 29.97, 30, 60]) {
       for (const frame of [0, 1, 17, 299]) {
         expect(frameAtTime(timeForFrame(frame, fps), fps, 1000)).toBe(frame);
+      }
+    }
+  });
+});
+
+// DIP-76: the whole chain the annotation screen relies on, for every frame of
+// long recordings: seek to frame k -> presented frame -> stored seconds -> frame k.
+describe("frame accuracy across common frame rates (DIP-76)", () => {
+  const RATES = [24, 25, 30000 / 1001, 30, 60000 / 1001, 60];
+  const FRAMES = 100_000;
+
+  it("a seek to frame k reports frame k", () => {
+    for (const fps of RATES) {
+      for (let frame = 0; frame < FRAMES; frame++) {
+        if (frameAtTime(timeForFrame(frame, fps), fps, FRAMES) !== frame) {
+          throw new Error(`fps ${fps}: seek to ${frame} reported ${frameAtTime(timeForFrame(frame, fps), fps, FRAMES)}`);
+        }
+      }
+    }
+  });
+
+  it("a presented frame time (exact, or a few microseconds early) maps to its frame", () => {
+    for (const fps of RATES) {
+      for (let frame = 0; frame < FRAMES; frame++) {
+        for (const time of [frame / fps, frame / fps - 1e-6]) {
+          if (frameAtTime(time, fps, FRAMES) !== frame) {
+            throw new Error(`fps ${fps}: media time ${time} reported ${frameAtTime(time, fps, FRAMES)}, expected ${frame}`);
+          }
+        }
+      }
+    }
+  });
+
+  it("maps presentation times stored with millisecond precision (MKV/WebM timebase) to their frame", () => {
+    for (const fps of RATES) {
+      for (let frame = 0; frame < FRAMES; frame++) {
+        const time = Math.round((frame / fps) * 1000) / 1000;
+        if (frameAtTime(time, fps, FRAMES) !== frame) {
+          throw new Error(`fps ${fps}: ms timestamp ${time} reported ${frameAtTime(time, fps, FRAMES)}, expected ${frame}`);
+        }
+      }
+    }
+  });
+
+  it("stored annotation seconds return the marked frame", () => {
+    for (const fps of RATES) {
+      for (let frame = 0; frame < FRAMES; frame++) {
+        if (secondsToFrame(frameToSeconds(frame, fps), fps) !== frame) {
+          throw new Error(`fps ${fps}: frame ${frame} stored as ${frameToSeconds(frame, fps)} s`);
+        }
+        // The stored value also opens the same frame when used as a media time (e.g. a "t=" link).
+        if (frameAtTime(frameToSeconds(frame, fps), fps, FRAMES) !== frame) {
+          throw new Error(`fps ${fps}: stored ${frameToSeconds(frame, fps)} s shows frame ${frameAtTime(frameToSeconds(frame, fps), fps, FRAMES)}`);
+        }
       }
     }
   });

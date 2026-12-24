@@ -30,10 +30,14 @@ import CameraSessionCard from "./components/CameraSessionCard";
 import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
+import ErrorReviewScreen from "./components/aa/ErrorReviewScreen";
 import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
+import LabelComparisonScreen from "./components/aa/LabelComparisonScreen";
 import LiveCameraView from "./components/live/LiveCameraView";
+import SearchStudyScreen from "./components/study/SearchStudyScreen";
 import {
   openAnnotation,
+  openComparison,
   openJob,
   openLiveCamera,
   openUpload,
@@ -257,7 +261,39 @@ function App() {
             key={route.jobId}
             jobId={route.jobId}
             onBack={() => openJob(route.jobId)}
+            onCompare={() => openComparison(route.jobId)}
           />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-76: Comparison of two independent label files
+  if (route.page === "compare") {
+    const { jobId } = route;
+    return (
+      <div className="app">
+        <AppHeader tag="Label Comparison · DIP-76" />
+
+        <main className="container wideContainer">
+          <LabelComparisonScreen
+            key={jobId ?? ""}
+            jobId={jobId}
+            onBack={jobId ? () => openAnnotation(jobId) : null}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-77: Missed events and false alerts from an imported error file
+  if (route.page === "errors") {
+    return (
+      <div className="app">
+        <AppHeader tag="Model Errors · DIP-77" />
+
+        <main className="container wideContainer">
+          <ErrorReviewScreen />
         </main>
       </div>
     );
@@ -276,6 +312,19 @@ function App() {
             onBack={openUpload}
             onOpenCamera={openLiveCamera}
           />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-75: Search-time study (no navigation while participants work)
+  if (route.page === "study") {
+    return (
+      <div className="app">
+        <AppHeader tag="Search-time study · DIP-75" navigation={false} />
+
+        <main className="container wideContainer">
+          <SearchStudyScreen />
         </main>
       </div>
     );

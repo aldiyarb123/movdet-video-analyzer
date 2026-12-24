@@ -12,13 +12,14 @@ services:
     image: motionscope-api
     environment:
       MOVDET_DATA_DIR: /data
+      MOVDET_ANTICIPATION_MODELS: /data/models
       MOVDET_PROCESSOR: ${MOVDET_PROCESSOR:-pipeline}
       MOVDET_MAX_UPLOAD_MB: ${MOVDET_MAX_UPLOAD_MB:-2048}
       MOVDET_TELEGRAM_BOT_TOKEN: ${MOVDET_TELEGRAM_BOT_TOKEN:-}  # DIP-73; empty = Telegram off
     volumes:
       - movdet-data:/data
     ports:
-      - "127.0.0.1:8000:8000"   # API + OpenAPI docs at http://localhost:8000/docs
+      - "127.0.0.1:${MOVDET_API_PORT:-8000}:8000"   # API + OpenAPI docs at http://localhost:8000/docs
     restart: unless-stopped
 
   web:
@@ -30,7 +31,7 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:${MOVDET_WEB_PORT:-8080}:80"
     restart: unless-stopped
 
 volumes:

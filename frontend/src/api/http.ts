@@ -25,13 +25,16 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Read FastAPI's `detail` in its three shapes: a string (400/404/409/422),
- * `{code, message}` (DIP-58 503) or a list of validation errors (422 for JSON bodies).
+ * Read FastAPI's `detail` in its shapes: a string (400/404/409/422),
+ * `{code, message}` (DIP-58 503), `{code, errors: [...]}` (DIP-68 422
+ * invalid_label_file) or a list of validation errors (422 for JSON bodies).
  */
 export function parseErrorDetail(detail: unknown): { message: string | null; code: string | null } {
   if (typeof detail === "string") return { message: detail, code: null };
   if (isRecord(detail) && !Array.isArray(detail)) {
-    const message = typeof detail.message === "string" ? detail.message : null;
+    const errors = Array.isArray(detail.errors) ? detail.errors.filter((e): e is string => typeof e === "string") : [];
+    const message =
+      typeof detail.message === "string" ? detail.message : errors.length ? errors.join("; ") : null;
     const code = typeof detail.code === "string" ? detail.code : null;
     return { message, code };
   }

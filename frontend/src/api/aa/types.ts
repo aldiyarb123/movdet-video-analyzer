@@ -45,6 +45,13 @@ export interface Annotation {
 export interface LabelFile {
   source_video_id: string;
   session_id: string;
+  /**
+   * DIP-68 file-level flag accepted by PUT /api/jobs/{id}/annotations: `false`
+   * stores the file as a draft (events review_pending; training rejects it).
+   * The annotation screen never sets it (review is annotation_status, DIP-76)
+   * but keeps a value that is already in the file.
+   */
+  reviewed?: boolean;
   /** Annotation participant/object ID -> tracker ID of the same recording. Ground truth only. */
   track_ids: Record<string, number>;
   annotations: Annotation[];

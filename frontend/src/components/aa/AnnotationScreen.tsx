@@ -1,10 +1,20 @@
 // DIP-50: temporal interaction annotation of one finished job.
-// Video and tracks come from the job API (DIP-48); the label file is stored as a
-// draft through src/api/aa/annotations.ts and exported/imported as JSON in the
-// format read by the training loader (src/data/aa_labels.py).
+// Video and tracks come from the job API (DIP-48). The label file is stored on the
+// server (PUT/GET /api/jobs/{id}/annotations, DIP-68/DIP-74) and autosaved as a
+// local draft in this browser (src/api/aa/annotations.ts); it is also exported and
+// imported as JSON in the format read by the training loader (src/data/aa_labels.py).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { deleteLabelFile, loadAnnotatorName, loadLabelFile, saveAnnotatorName, saveLabelFile } from "../../api/aa/annotations";
+import {
+  deleteLocalDraft,
+  describeStoreError,
+  loadAnnotatorName,
+  openLabelFile,
+  putServerLabelFile,
+  saveAnnotatorName,
+  saveLocalDraft,
+  type OpenedSource,
+} from "../../api/aa/annotations";
 import { exportFileName, normalizeAnnotation, normalizeLabelFile, parseLabelFile, serializeLabelFile } from "../../api/aa/labelFile";
 import { OUTCOMES_BY_ACTION, type AaAction, type Annotation, type LabelFile } from "../../api/aa/types";
 import { hasErrors, validateLabelFile, type ValidationIssue } from "../../api/aa/validation";
@@ -17,6 +27,8 @@ import "./AnnotationScreen.css";
 interface AnnotationScreenProps {
   jobId: string;
   onBack: () => void;
+  /** DIP-76: open the comparison of two independent label files for this job. */
+  onCompare: () => void;
 }
 
 type Loaded = { job: Job; tracks: TracksResponse };
@@ -50,7 +62,9 @@ function newAnnotation(action: AaAction, file: LabelFile, classes: ReadonlyMap<s
       completion_time: null,
       visibility: "clear",
       outcome: OUTCOMES_BY_ACTION[action][0],
-      annotation_status: "confirmed",
+      // DIP-76: confirmed means "checked against an independent label", so a new
+      // episode starts unreviewed. Imported and saved files keep their status.
+      annotation_status: "review_required",
       giver_id: null,
       receiver_id: null,
     },
@@ -83,7 +97,7 @@ function summary(annotation: Annotation): string {
   return `${annotation.action}${outcome} · ${annotation.object_id || "no object"}${status}`;
 }
 
-export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProps) {
+export default function AnnotationScreen({ jobId, onBack, onCompare }: AnnotationScreenProps) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -92,6 +106,13 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
   const [dirty, setDirty] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState("");
+  // DIP-74: server copy state.
+  const [openedFrom, setOpenedFrom] = useState<OpenedSource>("empty");
+  const [serverCopy, setServerCopy] = useState<LabelFile | null>(null);
+  const [serverNote, setServerNote] = useState("");
+  const [serverSavedAt, setServerSavedAt] = useState<Date | null>(null);
+  const [synced, setSynced] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
   const [annotator, setAnnotator] = useState(loadAnnotatorName);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -109,12 +130,16 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
       if (job.status !== "done") {
         throw new Error(`Annotation needs a finished job; this job is ${job.status}.`);
       }
-      const [tracks, saved] = await Promise.all([getTracks(jobId), loadLabelFile(jobId)]);
+      const [tracks, opened] = await Promise.all([getTracks(jobId), openLabelFile(jobId)]);
       if (!active) return;
       setLoaded({ job, tracks });
-      setFile(saved?.file ?? emptyLabelFile(job));
-      setSavedAt(saved?.savedAt ?? null);
-      setSelected(saved?.file.annotations.length ? 0 : null);
+      setFile(opened.file ?? emptyLabelFile(job));
+      setSavedAt(opened.savedAt);
+      setSelected(opened.file?.annotations.length ? 0 : null);
+      setOpenedFrom(opened.source);
+      setServerCopy(opened.serverFile);
+      setServerNote(opened.serverError ?? "");
+      setSynced(opened.source === "server");
     })().catch((error: unknown) => {
       if (active) setLoadError(describeLoadError(error));
     });
@@ -127,14 +152,14 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
   useEffect(() => {
     if (!dirty || !file) return;
     const timer = setTimeout(() => {
-      saveLabelFile(jobId, file).then(
-        (date) => {
-          setSavedAt(date);
-          setSaveError("");
-          setDirty(false);
-        },
-        (error: unknown) => setSaveError(error instanceof Error ? error.message : "The draft could not be saved.")
-      );
+      try {
+        setSavedAt(saveLocalDraft(jobId, file, false));
+        setSaveError("");
+        setDirty(false);
+        setSynced(false);
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : "The draft could not be saved.");
+      }
     }, SAVE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [dirty, file, jobId]);
@@ -157,8 +182,13 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
   }, [file?.track_ids, trackClasses]);
 
   const context = useMemo(
-    () => ({ durationS: tracks && tracks.fps > 0 ? tracks.frames / tracks.fps : undefined, trackClasses }),
-    [tracks, trackClasses]
+    () => ({
+      durationS: tracks && tracks.fps > 0 ? tracks.frames / tracks.fps : undefined,
+      trackClasses,
+      trackSpans: trackById,
+      fps: tracks?.fps,
+    }),
+    [tracks, trackClasses, trackById]
   );
   const issues = useMemo(() => (file ? validateLabelFile(file, context) : []), [file, context]);
   const issuesByAnnotation = useMemo(() => {
@@ -275,14 +305,67 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
     });
   }
 
+  // DIP-74: store the validated file on the server; the local draft is marked as synced.
+  async function saveToServer() {
+    if (!file) return;
+    const normalized = normalizeLabelFile(file);
+    if (hasErrors(validateLabelFile(normalized, context))) {
+      setMessage({ kind: "error", text: "Fix the errors listed below before saving to the server." });
+      return;
+    }
+    setUploading(true);
+    try {
+      const stored = await putServerLabelFile(jobId, normalized);
+      saveLocalDraft(jobId, normalized, true);
+      setServerSavedAt(new Date());
+      setServerCopy(null);
+      setServerNote("");
+      setSynced(true);
+      setMessage({
+        kind: "ok",
+        text:
+          `Saved to the server: ${stored.annotations} annotation(s).` +
+          (stored.reviewed ? "" : " The file is marked reviewed: false, so its events are review_pending."),
+      });
+    } catch (error) {
+      setMessage({ kind: "error", text: describeStoreError(error) });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  function loadServerCopy() {
+    if (!serverCopy) return;
+    if (!window.confirm("Replace the local draft with the server copy? Export the draft first if you need it.")) return;
+    setFile(serverCopy);
+    saveLocalDraft(jobId, serverCopy, true);
+    setSelected(serverCopy.annotations.length ? 0 : null);
+    setServerCopy(null);
+    setSynced(true);
+    setDirty(false);
+    setOpenedFrom("server");
+    setMessage({ kind: "ok", text: "Opened the server copy." });
+  }
+
   async function discardDraft() {
-    if (!loaded || !window.confirm("Discard the saved draft for this job? Export it first if you need it.")) return;
-    await deleteLabelFile(jobId);
-    setFile(emptyLabelFile(loaded.job));
+    if (!loaded || !window.confirm("Discard the local draft for this job? Export it first if you need it.")) return;
+    deleteLocalDraft(jobId);
     setDirty(false);
     setSavedAt(null);
-    setSelected(null);
-    setMessage({ kind: "ok", text: "Draft discarded." });
+    try {
+      const opened = await openLabelFile(jobId);
+      setFile(opened.file ?? emptyLabelFile(loaded.job));
+      setSelected(opened.file?.annotations.length ? 0 : null);
+      setOpenedFrom(opened.source);
+      setServerCopy(null);
+      setServerNote(opened.serverError ?? "");
+      setSynced(opened.source === "server");
+      setMessage({ kind: "ok", text: opened.source === "server" ? "Draft discarded; the server copy is open." : "Draft discarded." });
+    } catch (error) {
+      setFile(emptyLabelFile(loaded.job));
+      setSelected(null);
+      setMessage({ kind: "error", text: `Draft discarded. ${describeStoreError(error)}` });
+    }
   }
 
   if (loadError) {
@@ -370,8 +453,29 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
                 />
               </label>
             </div>
+            {openedFrom === "draft" && serverCopy && (
+              <div className="message warningMessage">
+                <p>
+                  A local draft with changes not yet on the server is open. The server also has a copy of this job's
+                  labels.
+                </p>
+                <button type="button" className="secondaryButton" onClick={loadServerCopy}>
+                  Open the server copy instead
+                </button>
+              </div>
+            )}
+            {serverNote && <p className="errorText">{serverNote}</p>}
+            {file.reviewed === false && (
+              <p className="hint guidance">
+                This file is marked <code>reviewed: false</code> (DIP-68 draft): search shows its events as
+                review_pending and training rejects it. The flag is kept when saving.
+              </p>
+            )}
             <div className="fileActions">
-              <button type="button" className="primaryButton compact" onClick={exportFile}>
+              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading}>
+                {uploading ? "Saving to server…" : "Save to server"}
+              </button>
+              <button type="button" className="secondaryButton" onClick={exportFile}>
                 Export JSON
               </button>
               <button type="button" className="secondaryButton" onClick={() => importRef.current?.click()}>
@@ -384,6 +488,9 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
                 className="hiddenInput"
                 onChange={(event) => void importFile(event.target.files?.[0])}
               />
+              <button type="button" className="secondaryButton" onClick={onCompare}>
+                Compare independent labels…
+              </button>
               <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()}>
                 Discard draft
               </button>
@@ -393,12 +500,14 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
                 <span className="errorText">{saveError}</span>
               ) : dirty ? (
                 "Saving…"
+              ) : synced ? (
+                serverSavedAt ? `Saved to the server at ${serverSavedAt.toLocaleTimeString()}.` : "Same as the server copy."
               ) : savedAt ? (
-                `Draft saved in this browser at ${savedAt.toLocaleTimeString()}.`
+                `Draft saved in this browser at ${savedAt.toLocaleTimeString()}; not on the server yet.`
               ) : (
-                "No saved draft yet."
+                "Not saved yet."
               )}{" "}
-              The exported file is the hand-off to training (one file per recording).
+              The server copy is used by object-event search; the exported file is the hand-off to training.
             </p>
             {message && (
               <p className={message.kind === "error" ? "errorText" : "okText"} role="status">
@@ -476,6 +585,7 @@ export default function AnnotationScreen({ jobId, onBack }: AnnotationScreenProp
               <EpisodeEditor
                 annotation={current}
                 bindingIds={Object.keys(file.track_ids)}
+                trackIds={file.track_ids}
                 bindingClasses={bindingClasses}
                 fps={fps}
                 currentFrame={currentFrame}
