@@ -5,3 +5,4 @@
 ultralytics>=8.3,<9
 torch>=2.6  # DIP-58: restricted state_dict loading and explicit CPU/MPS/CUDA inference
 lap>=0.5.12   # needed by the ByteTrack/BoT-SORT trackers; avoids a runtime auto-install
+matplotlib>=3.8,<4  # DIP-70 validation operating-point plots

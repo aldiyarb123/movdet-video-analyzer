@@ -243,6 +243,16 @@ def inspect(run_dir: Path, attempt: Path) -> dict:
                "baseline_validation_metrics": {h: {name: value["report"]["events"] for name, value in models.items()}
                                                for h, models in baseline["horizons"].items()},
                "comparison_at_false_alert_budget": {h: v["comparison_at_false_alert_budget"] for h, v in result["horizons"].items()},
+               "comparison_at_equal_false_alert_counts": {
+                   h: v.get("comparison_at_equal_false_alert_counts", [])
+                   for h, v in result["horizons"].items()
+               },
+               "validation_evidence": {
+                   filename: str((model_dir / filename).relative_to(run_dir))
+                   for filename in ("validation-operating-points.csv", "validation-operating-points.png",
+                                    "validation-errors.json")
+                   if (model_dir / filename).is_file()
+               },
                "input_fingerprint": state["stages"]["validate_dataset"]["result"]["input_fingerprint"],
                "artifact": str(artifact.relative_to(run_dir))}
     write_json(attempt / "inspection.json", summary)

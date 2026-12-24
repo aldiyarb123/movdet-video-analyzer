@@ -64,11 +64,21 @@ def test_run_saves_curves_results_comparison_and_valid_artifact(tmp_path):
     curves = json.loads((run / "curves.json").read_text())
     assert curves and {"epoch", "train_loss", "val_loss"} <= set(curves[0])
     assert (run / "curves.csv").is_file() and (run / "report.md").is_file()
+    assert (run / "validation-operating-points.csv").is_file()
+    assert (run / "validation-operating-points.png").read_bytes().startswith(b"\x89PNG")
+    errors = json.loads((run / "validation-errors.json").read_text())
+    assert errors["split"] == "val" and errors["purpose"] == "test_fixture"
+    assert errors["run_id"] == r["run_id"]
     assert set(r["horizons"]) == {"0.5", "1", "2"}
     for h in r["horizons"].values():
         assert set(h["validation"]) >= {"pickup", "handover", "all"}
         comp = h["comparison_at_false_alert_budget"]
         assert {"gru", "distance_velocity", "logistic_regression"} <= set(comp)
+        equal = h["comparison_at_equal_false_alert_counts"]
+        assert equal
+        for point in equal:
+            assert {m["false_alerts"] for m in point["models"].values()} == {point["false_alerts"]}
+            assert all(type(m["alerts_enabled"]) is bool for m in point["models"].values())
     assert len(r["architecture_search"]) == 2  # 1 and 2 layers compared on validation
     assert "not used" in r["test_split"]
 
