@@ -22,7 +22,7 @@ import json
 import time
 from collections import Counter
 from contextlib import ExitStack
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
@@ -35,7 +35,59 @@ from src.vision.frame_processing import (
     DEFAULT_MODEL, TRACKERS, FrameObservation, VideoFrames, YoloFrameProcessor,
     check_cancelled, check_complete, class_ids,
 )
-from src.vision.interaction_features import FeatureFrame
+from src.vision.interaction_features import FeatureFrame, box_iou
+
+
+class SingleObjectIdentity:
+    """Reuse one track ID for a class confirmed to have one physical object per file."""
+
+    def __init__(self, class_name: str) -> None:
+        self.class_name = class_name
+        self.detected_classes = (
+            {"backpack", "handbag", "suitcase"} if class_name in {"backpack", "suitcase"} else {class_name}
+        )
+        self.track_id: int | None = None
+        self.fragments: set[int] = set()
+        self.ambiguous = False
+
+    def apply(self, observation: FrameObservation) -> FrameObservation:
+        candidates = [
+            (i, detection) for i, detection in enumerate(observation.detections)
+            if detection.class_name in self.detected_classes and detection.track_id is not None
+        ]
+        if not candidates:
+            return observation
+        if not self.ambiguous:
+            leader_index, leader = max(candidates, key=lambda item: (
+                self.track_id is not None and item[1].track_id == self.track_id, item[1].confidence))
+            # Adjacent tracker IDs may describe the same box when the detector changes its class vote.
+            self.ambiguous = any(box_iou(detection.box_xyxy, leader.box_xyxy) < 0.55
+                                 for _, detection in candidates)
+            if not self.ambiguous:
+                if self.track_id is None:
+                    self.track_id = leader.track_id
+                duplicate_indices = {index for index, _ in candidates if index != leader_index}
+                for _, detection in candidates:
+                    assert detection.track_id is not None
+                    self.fragments.add(detection.track_id)
+                detections = tuple(
+                    replace(detection, track_id=self.track_id, class_name=self.class_name)
+                    if index == leader_index else detection
+                    for index, detection in enumerate(observation.detections)
+                    if index not in duplicate_indices
+                )
+                return replace(observation, detections=detections)
+        known = [(index, detection) for index, detection in candidates if detection.track_id in self.fragments]
+        if len(known) != 1:
+            return observation
+        index, detection = known[0]
+        if detection.track_id == self.track_id and detection.class_name == self.class_name:
+            return observation
+        if any(i != index and other.track_id == self.track_id for i, other in enumerate(observation.detections)):
+            return observation
+        detections = list(observation.detections)
+        detections[index] = replace(detection, track_id=self.track_id, class_name=self.class_name)
+        return replace(observation, detections=tuple(detections))
 
 
 @dataclass
@@ -108,6 +160,7 @@ def track_video(
     on_forecasts: Callable[[dict], None] | None = None,
     on_processed_frame: Callable | None = None,
     model_root=None,
+    single_object_class: str | None = None,
 ) -> dict[str, Any]:
     """Adapt sequential observations to the existing whole-video report.
 
@@ -127,6 +180,7 @@ def track_video(
          "model": model, "confidence": confidence, "tracker": tracker}, model_root)
     forecast_frames = 0
     acc = TrackAccumulator()
+    identity = SingleObjectIdentity(single_object_class) if single_object_class else None
     frame_count = width = height = 0
     started = time.perf_counter()
     with VideoFrames(video_path) as frames:
@@ -153,6 +207,8 @@ def track_video(
             observation = processor.process(frame.image, frame_id=frame.frame_id,
                                             timestamp_s=frame.timestamp_s,
                                             timestamp_source=frame.timestamp_source)
+            if identity is not None:
+                observation = identity.apply(observation)
             check_cancelled(should_stop)
             acc.consume(observation)
             if on_observation is not None:
@@ -202,6 +258,11 @@ def track_video(
                    "classes": list(classes) if classes else None, "min_detections": min_detections},
         "tracks": acc.tracks(min_detections),
     }
+    if identity is not None:
+        for track in result["tracks"]:
+            if track["id"] == identity.track_id and track["class"] == identity.class_name:
+                track["display_label"] = f"{identity.class_name.capitalize()} 1"
+                break
     if anticipator is not None:
         result["anticipation"] = {"model_version": anticipator.loaded.manifest.model_version,
                                   "weights_sha256": anticipator.loaded.manifest.weights_sha256,

@@ -101,8 +101,8 @@ export function personSelectionHint(personId: number, itemsInFrame: readonly { i
  * DIP-62 usability fix (D2, D4, D5): one plain sentence saying who did what to which item.
  * Forecasts stay worded as predictions, never as observed events.
  */
-export function eventSentence(event: Pick<ObjectEvent, "kind" | "source" | "participants" | "object">): string {
-  const item = `${event.object.object_class} #${event.object.object_id}`;
+export function eventSentence(event: Pick<ObjectEvent, "kind" | "source" | "participants" | "object">, displayName?: string): string {
+  const item = displayName ?? `${event.object.object_class} #${event.object.object_id}`;
   const people = event.participants.map((p) => `#${p.person_id}`);
   const who = people.length > 0 ? `Person ${people.join(", ")}` : "Unknown person";
   if (event.source === "alert") return `Forecast: ${event.kind} of ${item} by ${who.toLowerCase()} (prediction, not observed)`;

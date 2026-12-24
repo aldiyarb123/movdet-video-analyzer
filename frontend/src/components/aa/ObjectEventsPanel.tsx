@@ -19,7 +19,7 @@ import {
   type ObjectEventSearch,
   type ObjectEventSource,
 } from "../../api/aa/objectEvents";
-import type { TracksResponse } from "../../api/jobs";
+import { trackName, type Track, type TracksResponse } from "../../api/jobs";
 import { openAlert } from "../../navigation";
 import {
   LANE_LABELS,
@@ -47,7 +47,7 @@ interface ObjectEventsPanelProps {
   onHighlight: (tracks: Map<number, string> | null) => void;
   /** DIP-62: a person that was clicked instead of an item, with the items visible now. */
   personHintId?: number | null;
-  itemsInFrame?: readonly { id: number; class: string }[];
+  itemsInFrame?: readonly Pick<Track, "id" | "class" | "display_label">[];
   onDismissPersonHint?: () => void;
 }
 
@@ -71,7 +71,7 @@ function eventTitle(event: ObjectEvent): string {
 }
 
 
-function EventDetail({ event, onSeek }: { event: ObjectEvent; onSeek: (seconds: number) => void }) {
+function EventDetail({ event, item, onSeek }: { event: ObjectEvent; item?: string; onSeek: (seconds: number) => void }) {
   const score = formatModelScore(event);
   return (
     <div className={`eventDetail source-${event.source}`}>
@@ -82,7 +82,7 @@ function EventDetail({ event, onSeek }: { event: ObjectEvent; onSeek: (seconds: 
         </span>
       </div>
       <p>
-        {event.object.object_class} #{event.object.object_id} · {participantsText(event)}
+        {item ?? `${event.object.object_class} #${event.object.object_id}`} · {participantsText(event)}
       </p>
       {event.source === "alert" && event.predicted_window ? (
         <p>
@@ -142,7 +142,7 @@ export default function ObjectEventsPanel({
     [tracks]
   );
   const selectedTrack = objectTracks.find((track) => track.id === objectId) ?? null;
-  const [objectClass, setObjectClass] = useState<ObjectClass | "">("backpack");
+  const [objectClass, setObjectClass] = useState<ObjectClass | "">("");
   const [startText, setStartText] = useState("");
   const [endText, setEndText] = useState("");
   const [kinds, setKinds] = useState<ObjectEventKind[]>([...OBJECT_EVENT_KINDS]);
@@ -213,7 +213,7 @@ export default function ObjectEventsPanel({
 
   // Choosing a new item (its box, track or the selector) searches for it at once;
   // other form changes wait for "Search". Adjusted during render, not in an effect.
-  const [previousObject, setPreviousObject] = useState(objectId);
+  const [previousObject, setPreviousObject] = useState<number | null>(null);
   if (objectId !== previousObject) {
     setPreviousObject(objectId);
     if (objectId !== null && objectTracks.some((track) => track.id === objectId) && !intervalError) {
@@ -248,11 +248,7 @@ export default function ObjectEventsPanel({
 
   return (
     <section className="resultsCard objectEvents">
-      <h2>Object events</h2>
-      <p className="hint">
-        Click a laptop, backpack or suitcase box on the video (or its track) to see who touched, lifted or received it
-        and when. Forecasts are model predictions and are drawn separately from observed events.
-      </p>
+      <h2>Find an event</h2>
 
       {personHintId !== null && (
         <div className="personHint" role="status" ref={personHintRef}>
@@ -264,9 +260,9 @@ export default function ObjectEventsPanel({
                 type="button"
                 className="secondaryButton"
                 onClick={() => onObjectChange(item.id)}
-                title={`Search events of ${item.class} #${item.id}`}
+                title={`Search events for ${trackName(item)}`}
               >
-                {item.class} #{item.id}
+                {trackName(item)}
               </button>
             ))}
             <button type="button" className="linkButton" onClick={onDismissPersonHint}>
@@ -276,22 +272,29 @@ export default function ObjectEventsPanel({
         </div>
       )}
 
-      <div className="objectEventForm">
+      <div className="eventPrimary">
         <label>
           Item
           <select
             value={objectId === null ? "" : String(objectId)}
             onChange={(event) => onObjectChange(event.target.value === "" ? null : Number(event.target.value))}
           >
-            <option value="">Any item of the class</option>
+            <option value="">Choose an object</option>
             {objectId !== null && !selectedTrack && <option value={String(objectId)}>#{objectId} (not an item track)</option>}
             {objectTracks.map((track) => (
               <option key={track.id} value={String(track.id)}>
-                #{track.id} {track.class}
+                {trackName(track)}
               </option>
             ))}
           </select>
         </label>
+        <button type="button" className="primaryButton compact" disabled={Boolean(formError) || state.kind === "loading"} onClick={runSearch}>
+          Find events
+        </button>
+      </div>
+      <details className="reviewDetails eventMore">
+        <summary>Filters</summary>
+        <div className="objectEventForm">
         <label>
           Class
           <select
@@ -349,13 +352,11 @@ export default function ObjectEventsPanel({
           <input type="checkbox" checked={includeUnreviewed} onChange={(event) => setIncludeUnreviewed(event.target.checked)} />
           <span title="Also show annotations not yet marked as confirmed">Include unconfirmed annotations</span>
         </label>
-        <button type="button" className="primaryButton compact" disabled={Boolean(formError) || state.kind === "loading"} onClick={runSearch} title="Find events for the chosen item, interval, kinds and sources">
-          Search
-        </button>
       </div>
-      {formError && <p className="hint errorText">{formError}</p>}
+      </details>
+      {formError && (selectedTrack || objectClass) && <p className="hint errorText">{formError}</p>}
 
-      {state.kind === "idle" && <p className="emptyText">No search yet.</p>}
+      {state.kind === "idle" && <p className="emptyText">Select an object here or click its box in the video.</p>}
       {state.kind === "loading" && (
         <p className="emptyText" role="status">
           Searching object events…
@@ -374,12 +375,8 @@ export default function ObjectEventsPanel({
       {response && lanes && (
         <>
           <p className="hint">
-            {response.events.length} event(s) for{" "}
-            {response.query.object_id !== null ? `#${response.query.object_id} ` : "any "}
-            {response.query.object_class ?? "item"} in {formatSeconds(response.query.start_s ?? 0)}–
-            {response.query.end_s !== null ? formatSeconds(response.query.end_s) : "end"} (both edges included) · touch rule:
-            wrist within {response.query.touch_max_distance} of the image diagonal for {response.query.touch_min_samples}{" "}
-            samples
+            {response.events.length} {response.events.length === 1 ? "event" : "events"} for{" "}
+            {selectedTrack ? trackName(selectedTrack) : response.query.object_class ?? "all objects"}
           </p>
           {response.events.length === 0 && (
             <p className="emptyText" role="status">
@@ -388,6 +385,8 @@ export default function ObjectEventsPanel({
             </p>
           )}
 
+          <details className="reviewDetails eventMore">
+            <summary>Timeline and event details</summary>
           <div className="eventTimeline" aria-label="Object-event timeline">
             {LANE_ORDER.map((source) => (
               <div key={source} className="eventLane">
@@ -446,13 +445,14 @@ export default function ObjectEventsPanel({
               ))}
             </ul>
           )}
+          </details>
 
-          {selectedEvent && <EventDetail event={selectedEvent} onSeek={onSeek} />}
+          {selectedEvent && <EventDetail event={selectedEvent}
+            item={objectTracks.find((track) => track.id === selectedEvent.object.object_id)?.display_label ?? undefined}
+            onSeek={onSeek} />}
 
           {response.events.length > 0 && (
             <>
-              {/* DIP-62 usability fix (D2, D4, D5): who and when first, with an explicit jump to the moment. */}
-              <h3 className="subheading">Who interacted with the item, and when</h3>
               <ul className="objectEventList">
                 {response.events.map((event) => (
                   <li key={event.event_id} className={event.event_id === selectedEventId ? "eventRow selected" : "eventRow"}>
@@ -460,11 +460,12 @@ export default function ObjectEventsPanel({
                       type="button"
                       className="eventRowMain"
                       onClick={() => chooseEvent(event)}
-                      title="Show this event on the video and the timeline"
+                      aria-label={`Go to ${formatSeconds(event.time_s)} · ${eventTitle(event)}`}
                     >
                       <span className="eventTime">{formatSeconds(event.time_s)}</span>
                       <span>
-                        <strong>{eventSentence(event)}</strong>
+                        <strong>{eventSentence(event, objectTracks.find((track) =>
+                          track.id === event.object.object_id)?.display_label ?? undefined)}</strong>
                         <span className="hint">
                           {" "}
                           · {eventTitle(event)}
@@ -474,14 +475,6 @@ export default function ObjectEventsPanel({
                       <span className={event.source === "annotation" && event.review_state === "confirmed" ? "issueBadge ok" : "issueBadge warning"}>
                         {REVIEW_STATE_LABELS[event.review_state] ?? event.review_state}
                       </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="secondaryButton goToMoment"
-                      onClick={() => chooseEvent(event)}
-                      title={`Move the video to ${formatSeconds(event.time_s)} and highlight the people involved`}
-                    >
-                      ▶ Go to {formatSeconds(event.time_s)}
                     </button>
                   </li>
                 ))}

@@ -22,7 +22,7 @@ import {
   startCamera,
   type CameraSourceInfo,
 } from "./api/cameras";
-import { createJob, getHealth, type AnalysisSettings, type AnalysisSettingsInput, type InferenceDevice } from "./api/jobs";
+import { createJob, getHealth, type AnalysisSettings, type AnalysisSettingsInput, type InferenceDevice, type TargetClass } from "./api/jobs";
 import AlertDetail from "./components/alerts/AlertDetail";
 import AlertLog from "./components/alerts/AlertLog";
 import AppHeader from "./components/AppHeader";
@@ -49,6 +49,7 @@ import "./App.css";
 
 // laptop/backpack/suitcase: target objects of action anticipation (DIP-47, DIP-50).
 const objectClasses = ["person", "car", "bicycle", "truck", "bus", "laptop", "backpack", "suitcase"];
+const identityClasses: TargetClass[] = ["laptop", "backpack", "suitcase"];
 
 const savedBase = loadAnalysisBase();
 
@@ -58,6 +59,7 @@ function App() {
   const [confidence, setConfidence] = useState(savedBase?.confidence ?? 0.35);
   const [motionThreshold, setMotionThreshold] = useState(savedBase?.motion.min_displacement_px ?? 25);
   const [tracker, setTracker] = useState<AnalysisSettings["tracker"]>(savedBase?.tracker ?? "bytetrack");
+  const [singleObjectClass, setSingleObjectClass] = useState<TargetClass | "">("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -149,6 +151,7 @@ function App() {
     setForms((current) => ({ ...current, file: loadForecastForm("file") }));
     setSource("file");
     setVideo(null);
+    setSingleObjectClass(settings.single_object_class ?? "");
     openUpload();
   }
 
@@ -202,6 +205,9 @@ function App() {
 
     const base = baseSettings();
     const settings = buildAnalysisSettings(base, form);
+    if (source === "file" && singleObjectClass && classes.includes(singleObjectClass)) {
+      settings.single_object_class = singleObjectClass;
+    }
     saveAnalysisBase(base);
 
     setLoading(true);
@@ -403,14 +409,6 @@ function App() {
                   <option value="mps">mps</option>
                   <option value="cuda:0">cuda:0</option>
                 </select>
-                <div className="infoBox">
-                  <strong>How it works</strong>
-                  <p>
-                    The settings are sent with <code>POST /api/cameras</code> and stored with the camera session.
-                    Camera processing always uses YOLO, independent of <code>MOVDET_PROCESSOR</code>. The live view is
-                    DIP-59.
-                  </p>
-                </div>
               </div>
             ) : (
             <>
@@ -453,29 +451,15 @@ function App() {
               }
             />
 
-            <div className="infoBox">
-              <strong>How it works</strong>
-
-              <p>
-                This frontend sends the video and
-                configuration to the FastAPI endpoint{" "}
-                <code>POST /api/jobs</code>.
-              </p>
-
-              <p>
-                Actual video processing requires
-                the backend service.
-              </p>
-            </div>
             </>
             )}
           </section>
 
           <section className="card">
-            <h2>2. Analysis Settings</h2>
+            <h2>Choose what to detect</h2>
 
             <label className="fieldLabel">
-              Object Classes
+              Objects
             </label>
 
             <div className="chips">
@@ -502,6 +486,24 @@ function App() {
               </p>
             )}
 
+            {source === "file" && identityClasses.some((name) => classes.includes(name)) && (
+              <label className="fieldLabel" htmlFor="single-object">
+                Keep one object name across the video
+                <select id="single-object"
+                  value={classes.includes(singleObjectClass) ? singleObjectClass : ""}
+                  onChange={(event) => setSingleObjectClass(event.target.value as TargetClass | "")}>
+                  <option value="">Track items separately</option>
+                  {identityClasses.filter((name) => classes.includes(name)).map((name) => (
+                    <option key={name} value={name}>
+                      {name === "laptop" ? "The only laptop is Laptop 1" : `The only bag is a ${name}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <details className="reviewDetails uploadAdvanced" open={check.errors.length > 0 || undefined}>
+              <summary>Advanced settings</summary>
             <label
               className="fieldLabel"
               htmlFor="confidence"
@@ -577,6 +579,7 @@ function App() {
               check={check}
               classes={classes}
             />
+            </details>
 
             <button
               type="submit"
@@ -584,7 +587,7 @@ function App() {
               disabled={submitDisabled}
             >
               {loading
-                ? "Sending to API..."
+                ? "Starting…"
                 : source === "camera"
                   ? "Start Camera"
                   : "Start Analysis"}

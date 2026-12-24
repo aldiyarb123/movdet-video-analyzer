@@ -50,6 +50,7 @@ export interface AnalysisSettings {
   confidence: number;
   tracker: "bytetrack" | "botsort";
   backend?: "yolo" | "mog2";
+  single_object_class?: TargetClass | null;
   motion: MotionSettings;
   features?: FeatureSettings;
   anticipation?: AnticipationSettings;
@@ -96,6 +97,11 @@ export interface Track {
   moving: boolean | null;
   displacement_px: number | null;
   boxes: TrackBox[];
+  display_label?: string | null;
+}
+
+export function trackName(track: Pick<Track, "id" | "class" | "display_label">): string {
+  return track.display_label ?? `#${track.id} ${track.class}`;
 }
 
 export interface TracksResponse {

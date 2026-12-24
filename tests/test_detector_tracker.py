@@ -11,7 +11,8 @@ import cv2
 import numpy as np
 import pytest
 
-from src.vision.detector_tracker import TRACKERS, TrackAccumulator, class_ids, summarize, track_video
+from src.vision.detector_tracker import SingleObjectIdentity, TRACKERS, TrackAccumulator, class_ids, summarize, track_video
+from src.vision.frame_processing import FrameObservation, ObjectObservation
 
 NAMES = {0: "person", 1: "bicycle", 2: "car"}
 
@@ -65,6 +66,39 @@ def test_summary():
 
 def test_supported_trackers():
     assert set(TRACKERS) == {"bytetrack", "botsort"}
+
+
+def test_single_object_reuses_one_identity_across_detection_gaps():
+    identity = SingleObjectIdentity("laptop")
+    accumulator = TrackAccumulator()
+    for frame, ids in ((0, (7,)), (1, ()), (90, (21,)), (91, (21,))):
+        detections = tuple(ObjectObservation(i, "laptop", 0.9, (10, 15, 40, 30)) for i in ids)
+        observation = FrameObservation("clip", frame, frame / 25, "fps", 100, 75, detections)
+        accumulator.consume(identity.apply(observation))
+    assert [(track["id"], track["frames"]) for track in accumulator.tracks()] == [(7, [0, 90, 91])]
+
+
+def test_single_object_keeps_separate_ids_when_two_items_appear():
+    identity = SingleObjectIdentity("laptop")
+    for i, (raw, expected) in enumerate([((7,), (7,)), ((21,), (7,)), ((21, 22), (7, 22)),
+                                         ((7, 21), (7, 21)), ((24,), (24,))]):
+        detections = tuple(ObjectObservation(tid, "laptop", 0.9, (10 + x, 15, 40 + x, 30))
+                           for x, tid in zip((0, 50), raw))
+        frame = FrameObservation("clip", i, i / 25, "fps", 100, 75, detections)
+        assert tuple(d.track_id for d in identity.apply(frame).detections) == expected
+
+
+def test_single_backpack_normalizes_overlapping_bag_detections_before_features():
+    identity = SingleObjectIdentity("backpack")
+    holding = FrameObservation("clip", 0, 0.0, "fps", 100, 75, (
+        ObjectObservation(3, "handbag", 0.9, (10, 15, 40, 30)),
+        ObjectObservation(4, "backpack", 0.8, (11, 16, 40, 30)),
+    ))
+    handed_over = FrameObservation("clip", 90, 3.6, "fps", 100, 75, (
+        ObjectObservation(7, "suitcase", 0.9, (50, 15, 80, 30)),
+    ))
+    assert [(d.track_id, d.class_name) for d in identity.apply(holding).detections] == [(3, "backpack")]
+    assert [(d.track_id, d.class_name) for d in identity.apply(handed_over).detections] == [(3, "backpack")]
 
 
 def _model_available() -> bool:

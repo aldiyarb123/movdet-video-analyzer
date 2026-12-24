@@ -257,6 +257,7 @@ def create_app(settings: Settings | None = None, camera_manager: CameraManager |
                 "id": t["id"], "class": t.get("class", "object"),
                 "first_frame": t["first_frame"], "last_frame": t["last_frame"],
                 "moving": t.get("moving"), "displacement_px": t.get("displacement_px"),
+                "display_label": t.get("display_label"),
                 "boxes": [[f, *map(int, b)] for f, b in zip(t["frames"], t["boxes"])],
             })
         return TracksResponse(job_id=job_id, fps=result.get("fps", 0.0), frames=result.get("frames", 0),

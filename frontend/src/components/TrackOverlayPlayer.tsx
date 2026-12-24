@@ -3,7 +3,7 @@
 // rendered with object-fit: contain, so the overlay follows the letterboxed area.
 
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import type { TracksResponse } from "../api/jobs";
+import { trackName, type TracksResponse } from "../api/jobs";
 import type { Highlight } from "./aa/forecastHighlights";
 import {
   buildFrameIndex,
@@ -218,7 +218,8 @@ export default function TrackOverlayPlayer({
         context.fillText(text, rect.x + 5, y + height / 2);
       }
 
-      const label = emphasis ? `#${box.track.id} ${box.track.class} · ${emphasis}` : `#${box.track.id} ${box.track.class}`;
+      const name = trackName(box.track);
+      const label = emphasis ? `${name} · ${emphasis}` : name;
       const labelWidth = context.measureText(label).width + 10;
       const labelHeight = fontSize + 8;
       const labelY = rect.y - labelHeight >= content.y ? rect.y - labelHeight : rect.y;

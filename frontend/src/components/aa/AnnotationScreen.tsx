@@ -399,11 +399,8 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
     <div className="annotationPage">
       <div className="resultsHeading">
         <div>
-          <h1>Interaction Annotation</h1>
-          <p>
-            Job <code>{jobId}</code> · {loaded.job.filename} · {tracks.width}×{tracks.height} · {tracks.fps.toFixed(2)} FPS ·{" "}
-            {(tracks.frames / (tracks.fps || 1)).toFixed(2)} s
-          </p>
+          <h1>Mark events</h1>
+          <p>{loaded.job.filename}</p>
         </div>
         <div className="headingActions">
           {!showHelp && (
@@ -455,24 +452,66 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
               <input type="checkbox" checked={showOverlay} onChange={(event) => setShowOverlay(event.target.checked)} />
               Show track boxes
             </label>
-            <span className="hint">← / → one frame · Shift + ← / → ten frames</span>
+            <span className="hint">Use ← and → to step one frame.</span>
           </div>
         </section>
 
         <div className="panelColumn">
           <section className="resultsCard">
-            <h2>Recording</h2>
+            <h2>Add an event</h2>
+            <div className="fileActions">
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("pickup")}>+ Pick up an item</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("handover")}>+ Hand over an item</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("no_event")} title="Add an episode where nothing was picked up or handed over">+ No event</button>
+            </div>
+            {file.annotations.length === 0 && <p className="emptyText">Choose an action, then mark when it happens in the video.</p>}
+            <ul className="episodeList">
+              {file.annotations.map((annotation, index) => {
+                const found = issuesByAnnotation.get(index) ?? [];
+                const errors = found.filter((issue) => issue.level === "error").length;
+                return (
+                  <li key={index}>
+                    <button
+                      type="button"
+                      className={index === selected ? "episodeItem selected" : "episodeItem"}
+                      onClick={() => setSelected(index)}
+                    >
+                      <span>
+                        #{index + 1} {summary(annotation)}
+                      </span>
+                      {errors > 0 ? (
+                        <span className="issueBadge error">{errors} error{errors > 1 ? "s" : ""}</span>
+                      ) : found.length > 0 ? (
+                        <span className="issueBadge warning">{found.length} warning{found.length > 1 ? "s" : ""}</span>
+                      ) : (
+                        <span className="issueBadge ok">valid</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className="resultsCard">
+            <div className="fileActions">
+              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading}>
+                {uploading ? "Saving…" : "Save events"}
+              </button>
+            </div>
+            <details className="reviewDetails">
+              <summary>Recording details and export</summary>
             <div className="fieldGrid">
               <label>
-                source_video_id
+                Video ID
                 <input value={file.source_video_id} onChange={(event) => setRecordingField("source_video_id", event.target.value)} />
               </label>
               <label>
-                session_id
+                Recording session
                 <input value={file.session_id} onChange={(event) => setRecordingField("session_id", event.target.value)} placeholder="S001" />
               </label>
               <label>
-                Annotator (file name only)
+                Annotator name
                 <input
                   value={annotator}
                   onChange={(event) => {
@@ -502,9 +541,6 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
               </p>
             )}
             <div className="fileActions">
-              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading} title="Store these labels on the server; object-event search then uses them">
-                {uploading ? "Saving to server…" : "Save to server"}
-              </button>
               <button type="button" className="secondaryButton" onClick={exportFile} title="Download the labels as a JSON file (the hand-off to training)">
                 Export JSON
               </button>
@@ -525,6 +561,7 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
                 Discard draft
               </button>
             </div>
+            </details>
             <p className="hint">
               {saveError ? (
                 <span className="errorText">{saveError}</span>
@@ -537,7 +574,6 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
               ) : (
                 "Not saved yet."
               )}{" "}
-              The server copy is used by object-event search; the exported file is the hand-off to training.
             </p>
             {message && (
               <p className={message.kind === "error" ? "errorText" : "okText"} role="status">
@@ -547,7 +583,7 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
           </section>
 
           <section className="resultsCard">
-            <h2>Participant and Object IDs</h2>
+            <h2>People and objects</h2>
             <IdBindings
               trackIds={file.track_ids}
               tracks={tracks.tracks}
@@ -567,41 +603,7 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
             />
           </section>
 
-          <section className="resultsCard">
-            <h2>Episodes</h2>
-            <div className="fileActions">
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("pickup")} title="Add a pickup episode; then set its times with “Set = frame”">+ Pickup</button>
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("handover")} title="Add a handover episode; then set its times with “Set = frame”">+ Handover</button>
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("no_event")} title="Add an episode where nothing was picked up or handed over">+ No event</button>
-            </div>
-            {file.annotations.length === 0 && <p className="emptyText">No episodes yet.</p>}
-            <ul className="episodeList">
-              {file.annotations.map((annotation, index) => {
-                const found = issuesByAnnotation.get(index) ?? [];
-                const errors = found.filter((issue) => issue.level === "error").length;
-                return (
-                  <li key={index}>
-                    <button
-                      type="button"
-                      className={index === selected ? "episodeItem selected" : "episodeItem"}
-                      onClick={() => setSelected(index)}
-                    >
-                      <span>
-                        #{index + 1} {summary(annotation)}
-                      </span>
-                      {errors > 0 ? (
-                        <span className="issueBadge error">{errors} error{errors > 1 ? "s" : ""}</span>
-                      ) : found.length > 0 ? (
-                        <span className="issueBadge warning">{found.length} warning{found.length > 1 ? "s" : ""}</span>
-                      ) : (
-                        <span className="issueBadge ok">valid</span>
-                      )}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+
 
           {current && selected !== null && (
             <section className="resultsCard">
@@ -625,13 +627,12 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
             </section>
           )}
 
-          <section className="resultsCard">
-            <h2>
-              Validation · {errorCount} error{errorCount === 1 ? "" : "s"}, {warningCount} warning{warningCount === 1 ? "" : "s"}
-            </h2>
-            <p className="hint">
-              Checked against annotation.schema.json, the training loader rules and this job. Errors block export.
-            </p>
+          <details className="resultsCard reviewDetails" open={Boolean(message?.kind === "error") || undefined}>
+            <summary>
+              Checks before saving
+              {(file.annotations.length > 0 || message?.kind === "error") &&
+                <> · {errorCount} to fix, {warningCount} {warningCount === 1 ? "warning" : "warnings"}</>}
+            </summary>
             {issues.length === 0 && <p className="okText">The file is valid.</p>}
             <ul className="issueList">
               {issues.map((issue, index) => (
@@ -647,7 +648,7 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
                 </li>
               ))}
             </ul>
-          </section>
+          </details>
         </div>
       </div>
     </div>

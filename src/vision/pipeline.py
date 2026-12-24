@@ -60,6 +60,7 @@ def detect_and_track(video: Path, settings: dict, progress=None, should_stop=Non
             on_features=on_features, feature_settings=settings.get("features"),
             anticipation_settings=settings.get("anticipation"), on_forecasts=on_forecasts, model_root=model_root,
             source_id=source_id,
+            **({"single_object_class": settings["single_object_class"]} if settings.get("single_object_class") else {}),
             **({"on_processed_frame": on_processed_frame} if on_processed_frame is not None else {}),
         )
     raise ValueError(f"Unknown backend: {backend}")

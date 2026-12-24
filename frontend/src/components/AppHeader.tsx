@@ -3,6 +3,7 @@
 // DIP-62 recent analyses).
 
 import { openAlertLog, openComparison, openErrorReview, openRecentAnalyses, openStudy, openUpload } from "../navigation";
+import { useRef } from "react";
 
 interface AppHeaderProps {
   tag: string;
@@ -11,6 +12,12 @@ interface AppHeaderProps {
 }
 
 export default function AppHeader({ tag, navigation = true }: AppHeaderProps) {
+  const toolsRef = useRef<HTMLDetailsElement>(null);
+  function useTool(navigate: () => void) {
+    if (toolsRef.current) toolsRef.current.open = false;
+    navigate();
+  }
+
   if (!navigation) {
     return (
       <header className="header">
@@ -36,19 +43,15 @@ export default function AppHeader({ tag, navigation = true }: AppHeaderProps) {
         >
           Recent analyses
         </button>
-        <button type="button" className="headerLink" onClick={() => openAlertLog()}>
-          Alert log
-        </button>
-        <button type="button" className="headerLink" onClick={() => openComparison()}>
-          Compare labels
-        </button>
-        <button type="button" className="headerLink" onClick={openErrorReview}>
-          Model errors
-        </button>
-        <button type="button" className="headerLink" onClick={openStudy}>
-          Search study
-        </button>
-        <span className="headerTag">{tag}</span>
+        <details ref={toolsRef} className="headerTools">
+          <summary className="headerLink">Tools</summary>
+          <div className="headerToolsList">
+            <button type="button" className="headerLink" onClick={() => useTool(openAlertLog)}>Alert log</button>
+            <button type="button" className="headerLink" onClick={() => useTool(openComparison)}>Compare labels</button>
+            <button type="button" className="headerLink" onClick={() => useTool(openErrorReview)}>Model errors</button>
+            <button type="button" className="headerLink" onClick={() => useTool(openStudy)}>Search study</button>
+          </div>
+        </details>
       </nav>
     </header>
   );
