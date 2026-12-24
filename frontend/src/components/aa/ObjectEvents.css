@@ -252,3 +252,42 @@
 .personHint p {
   margin: 0 0 8px;
 }
+
+/* DIP-62 usability fix (D2, D4, D5): event rows lead with time and a plain sentence. */
+.eventRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.eventRow.selected {
+  background: #eff6ff;
+}
+
+.eventRowMain {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 4px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.eventTime {
+  min-width: 72px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1d4ed8;
+  font-variant-numeric: tabular-nums;
+}
+
+.goToMoment {
+  white-space: nowrap;
+}

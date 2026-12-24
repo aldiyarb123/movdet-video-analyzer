@@ -24,6 +24,7 @@ import { openAlert } from "../../navigation";
 import {
   LANE_LABELS,
   LANE_ORDER,
+  eventSentence,
   formatSeconds,
   personSelectionHint,
   searchState,
@@ -449,25 +450,43 @@ export default function ObjectEventsPanel({
           {selectedEvent && <EventDetail event={selectedEvent} onSeek={onSeek} />}
 
           {response.events.length > 0 && (
-            <ul className="objectEventList">
-              {response.events.map((event) => (
-                <li key={event.event_id}>
-                  <button
-                    type="button"
-                    className={event.event_id === selectedEventId ? "episodeItem selected" : "episodeItem"}
-                    onClick={() => chooseEvent(event)}
-                  >
-                    <span>
-                      <strong>{formatSeconds(event.time_s)}</strong> · {eventTitle(event)} · {participantsText(event)}
-                      {event.source === "alert" && <> · {formatModelScore(event)}</>}
-                    </span>
-                    <span className={event.source === "annotation" && event.review_state === "confirmed" ? "issueBadge ok" : "issueBadge warning"}>
-                      {REVIEW_STATE_LABELS[event.review_state] ?? event.review_state}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              {/* DIP-62 usability fix (D2, D4, D5): who and when first, with an explicit jump to the moment. */}
+              <h3 className="subheading">Who interacted with the item, and when</h3>
+              <ul className="objectEventList">
+                {response.events.map((event) => (
+                  <li key={event.event_id} className={event.event_id === selectedEventId ? "eventRow selected" : "eventRow"}>
+                    <button
+                      type="button"
+                      className="eventRowMain"
+                      onClick={() => chooseEvent(event)}
+                      title="Show this event on the video and the timeline"
+                    >
+                      <span className="eventTime">{formatSeconds(event.time_s)}</span>
+                      <span>
+                        <strong>{eventSentence(event)}</strong>
+                        <span className="hint">
+                          {" "}
+                          · {eventTitle(event)}
+                          {event.source === "alert" && <> · {formatModelScore(event)}</>}
+                        </span>
+                      </span>
+                      <span className={event.source === "annotation" && event.review_state === "confirmed" ? "issueBadge ok" : "issueBadge warning"}>
+                        {REVIEW_STATE_LABELS[event.review_state] ?? event.review_state}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="secondaryButton goToMoment"
+                      onClick={() => chooseEvent(event)}
+                      title={`Move the video to ${formatSeconds(event.time_s)} and highlight the people involved`}
+                    >
+                      ▶ Go to {formatSeconds(event.time_s)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </>
       )}
