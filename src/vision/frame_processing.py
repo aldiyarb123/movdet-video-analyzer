@@ -22,6 +22,21 @@ class ProcessingCancelled(Exception):
     """Processing stopped cooperatively; this is not a decoder/model failure."""
 
 
+class InputVideoTruncated(ValueError):
+    """DIP-80: the decoder stopped well before the container's declared frame count."""
+
+    def __init__(self, frames_decoded: int, frames_declared: int):
+        self.frames_decoded, self.frames_declared = frames_decoded, frames_declared
+        super().__init__(f"Input video is truncated or corrupt: decoded {frames_decoded} of {frames_declared} frames")
+
+
+def check_complete(frames_decoded: int, frames_declared: int | None) -> None:
+    """Fail when N < M - max(5, 5% of M). The tolerance covers inexact container frame counts
+    (variable-frame-rate phone MOV/MP4). An unknown count (None/0) is never treated as truncation."""
+    if frames_declared and frames_decoded < frames_declared - max(5, 0.05 * frames_declared):
+        raise InputVideoTruncated(frames_decoded, frames_declared)
+
+
 def check_cancelled(should_stop: Callable[[], bool] | None) -> None:
     if should_stop is not None and should_stop():
         raise ProcessingCancelled()

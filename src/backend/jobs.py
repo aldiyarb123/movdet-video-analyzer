@@ -218,8 +218,12 @@ class JobManager:
             tracks = result.get("tracks", [])
             summary = JobSummary(frames=int(result.get("frames", 0)), fps=float(result.get("fps", 0.0)),
                                  tracks_total=len(tracks), tracks_moving=sum(1 for t in tracks if t.get("moving")))
-            self._update(job_id, status=JobStatus.done, progress=1.0, summary=summary)
+            self._update(job_id, status=JobStatus.done, progress=1.0, summary=summary,
+                         frames_decoded=result.get("frames_decoded"), frames_declared=result.get("frames_declared"))
         except (JobCancelled, ProcessingCancelled):
             self._update(job_id, status=JobStatus.cancelled)
         except Exception as exc:  # NFR-05: a failing job ends in "failed" with a reason; the service keeps running
-            self._update(job_id, status=JobStatus.failed, error=f"{type(exc).__name__}: {exc}")
+            # DIP-80: a truncated input records both frame counts on the failed job.
+            self._update(job_id, status=JobStatus.failed, error=f"{type(exc).__name__}: {exc}",
+                         frames_decoded=getattr(exc, "frames_decoded", None),
+                         frames_declared=getattr(exc, "frames_declared", None))

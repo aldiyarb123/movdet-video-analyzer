@@ -259,6 +259,11 @@ def fmt(v, d=3):
     return "-" if v is None else f"{v:.{d}f}"
 
 
+def control_label(passed) -> str:
+    """DIP-80: manual controls that were not run (passed: null) are not failures."""
+    return "PASS" if passed is True else "FAIL" if passed is False else "NOT RUN"
+
+
 def report_md(r: dict) -> str:
     lat = r["latency"]
     lines = [f"# DIP-63 final evaluation ({r['run_key']})", "",
@@ -279,7 +284,7 @@ def report_md(r: dict) -> str:
                              f"{fmt(t['median_video_lead_time_s'], 2)} | {fmt(t['mean_effective_lead_time_s'], 2)} |")
     lines += ["", "## Checks", ""] + [f"- {'PASS' if c['passed'] else 'FAIL'} {c['check']}: {c['detail']}"
                                       for c in r["checks"]]
-    lines += ["", "## Control scenarios", ""] + ([f"- {'PASS' if c.get('passed') else 'FAIL'} {c['scenario']}: "
+    lines += ["", "## Control scenarios", ""] + ([f"- {control_label(c.get('passed'))} {c['scenario']}: "
                                                   f"{c.get('observed', '')} ({c.get('evidence', '')})"
                                                   for c in r["controls"]] or ["- not run"])
     lines += ["", "## Supported conditions", ""] + [f"- {s}" for s in r["supported_conditions"]]
