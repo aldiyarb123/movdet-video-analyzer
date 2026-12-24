@@ -1,0 +1,11 @@
+{
+  "data_kind": "synthetic_fixture",
+  "manifest": "docs/action-anticipation/examples/synthetic-pilot/manifest.csv",
+  "horizons_s": [
+    0.5,
+    1.0,
+    2.0
+  ],
+  "primary_horizon_s": 1.0,
+  "cache_dir": "out/synthetic-pilot/cache"
+}

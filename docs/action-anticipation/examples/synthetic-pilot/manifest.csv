@@ -1,0 +1,13 @@
+source_video_id,session_id,source,modality,split,label_path,features_path
+SIM-TRAIN-01_pickup,SIM-TRAIN-01,synthetic_scene,rgb,train,labels/SIM-TRAIN-01_pickup.json,features/SIM-TRAIN-01_pickup.jsonl
+SIM-TRAIN-01_handover,SIM-TRAIN-01,synthetic_scene,rgb,train,labels/SIM-TRAIN-01_handover.json,features/SIM-TRAIN-01_handover.jsonl
+SIM-TRAIN-01_reach_withdraw,SIM-TRAIN-01,synthetic_scene,rgb,train,labels/SIM-TRAIN-01_reach_withdraw.json,features/SIM-TRAIN-01_reach_withdraw.jsonl
+SIM-TRAIN-02_pickup,SIM-TRAIN-02,synthetic_scene,rgb,train,labels/SIM-TRAIN-02_pickup.json,features/SIM-TRAIN-02_pickup.jsonl
+SIM-TRAIN-02_handover,SIM-TRAIN-02,synthetic_scene,rgb,train,labels/SIM-TRAIN-02_handover.json,features/SIM-TRAIN-02_handover.jsonl
+SIM-TRAIN-02_reach_withdraw,SIM-TRAIN-02,synthetic_scene,rgb,train,labels/SIM-TRAIN-02_reach_withdraw.json,features/SIM-TRAIN-02_reach_withdraw.jsonl
+SIM-VAL-01_pickup,SIM-VAL-01,synthetic_scene,rgb,val,labels/SIM-VAL-01_pickup.json,features/SIM-VAL-01_pickup.jsonl
+SIM-VAL-01_handover,SIM-VAL-01,synthetic_scene,rgb,val,labels/SIM-VAL-01_handover.json,features/SIM-VAL-01_handover.jsonl
+SIM-VAL-01_reach_withdraw,SIM-VAL-01,synthetic_scene,rgb,val,labels/SIM-VAL-01_reach_withdraw.json,features/SIM-VAL-01_reach_withdraw.jsonl
+SIM-VAL-02_pickup,SIM-VAL-02,synthetic_scene,rgb,val,labels/SIM-VAL-02_pickup.json,features/SIM-VAL-02_pickup.jsonl
+SIM-VAL-02_handover,SIM-VAL-02,synthetic_scene,rgb,val,labels/SIM-VAL-02_handover.json,features/SIM-VAL-02_handover.jsonl
+SIM-VAL-02_reach_withdraw,SIM-VAL-02,synthetic_scene,rgb,val,labels/SIM-VAL-02_reach_withdraw.json,features/SIM-VAL-02_reach_withdraw.jsonl

@@ -1,0 +1,41 @@
+source_video_id,source,qc_verdict,sampled_frames,usable_histories,reason
+MEVA-ex001-person_transfers_object,MEVA,reshoot,77,0,no_target_track
+MEVA-ex043-person_picks_up_object,MEVA,reshoot,81,0,no_target_track
+MEVA-ex070-person_transfers_object,MEVA,keep,74,27,usable_candidate_history
+MEVA-ex092-person_transfers_object,MEVA,reshoot,88,0,no_target_track
+MEVA-ex119-person_picks_up_object,MEVA,reshoot,73,0,no_target_track
+behave-pickup-01-first,BEHAVE,keep,70,11,usable_candidate_history
+behave-pickup-01-v0,BEHAVE,reshoot,280,0,no_ready_history; identity_history; inactive_candidate; missing_detection; possible_id_switch; sparse_history; warmup
+behave-pickup-01-v1,BEHAVE,reshoot,280,0,no_ready_history; identity_history; inactive_candidate; missing_detection; possible_id_switch; sparse_history; warmup
+behave-pickup-01-v2,BEHAVE,keep,280,11,usable_candidate_history
+behave-pickup-02-v0,BEHAVE,reshoot,280,0,no_ready_history; inactive_candidate; missing_detection; possible_id_switch; sparse_history; warmup
+behave-pickup-02-v2,BEHAVE,reshoot,160,0,no_ready_history; identity_history; inactive_candidate; missing_detection; possible_id_switch; sparse_history; warmup
+behave-pickup-02-v3,BEHAVE,reshoot,160,0,no_ready_history; identity_history; inactive_candidate; missing_detection; missing_pose; poor_visibility; possible_id_switch; sparse_history; warmup
+behave-pickup-03-v0,BEHAVE,reshoot,320,0,no_ready_history; ambiguous_pose_match; identity_history; inactive_candidate; missing_detection; poor_visibility; possible_id_switch; sparse_history; warmup
+behave-pickup-05-fixed,BEHAVE,reshoot,100,0,no_ready_history; identity_history; inactive_candidate; missing_detection; possible_id_switch; sparse_history; warmup
+behave-pickup-05-v2,BEHAVE,reshoot,320,0,no_ready_history; identity_history; inactive_candidate; missing_detection; possible_id_switch; sparse_history; warmup
+p07_p08_double_laptop_kinect_1,Cornell handover dataset,reshoot,18,0,no_target_track
+p07_p08_double_laptop_kinect_2,Cornell handover dataset,reshoot,18,0,no_target_track
+p08_p07_double_laptop_kinect_2,Cornell handover dataset,reshoot,16,0,no_target_track
+p09_p10_double_laptop_kinect_2,Cornell handover dataset,reshoot,20,0,no_target_track
+p10_p09_double_laptop_kinect_2,Cornell handover dataset,reshoot,22,0,no_target_track
+p11_p12_double_laptop_kinect_1,Cornell handover dataset,reshoot,19,0,no_target_track
+p11_p12_double_laptop_kinect_2,Cornell handover dataset,reshoot,19,0,no_target_track
+SSV2-pretend-10,Something-Something V2,reshoot,29,0,no_target_track
+SSV2-pretend-98,Something-Something V2,reshoot,57,0,no_target_track
+p13_p14_double_laptop_kinect_2,Cornell handover dataset,reshoot,26,0,no_target_track
+p14_p13_double_laptop_kinect_2,Cornell handover dataset,reshoot,25,0,no_target_track
+p16_p15_double_laptop_kinect_2,Cornell handover dataset,reshoot,27,0,no_target_track
+p17_p18_double_bag_kinect_2,Cornell handover dataset,reshoot,26,0,no_ready_history; inactive_candidate; missing_detection; warmup
+p17_p18_single_laptop_kinect_2,Cornell handover dataset,reshoot,27,0,no_target_track
+p19_p20_double_laptop_kinect_2,Cornell handover dataset,reshoot,28,0,no_target_track
+p19_p20_single_laptop_kinect_2,Cornell handover dataset,reshoot,30,0,no_target_track
+p20_p19_double_laptop_kinect_2,Cornell handover dataset,reshoot,27,0,no_target_track
+p20_p19_single_laptop_kinect_2,Cornell handover dataset,reshoot,27,0,no_target_track
+p21_p22_double_laptop_kinect_2,Cornell handover dataset,reshoot,28,0,no_target_track
+p21_p22_single_laptop_kinect_2,Cornell handover dataset,reshoot,27,0,no_target_track
+p22_p21_single_laptop_kinect_2,Cornell handover dataset,reshoot,30,0,no_target_track
+p25_p26_double_bag_kinect_2,Cornell handover dataset,reshoot,25,0,no_ready_history; inactive_candidate; missing_detection; warmup
+p25_p26_single_laptop_kinect_2,Cornell handover dataset,reshoot,28,0,no_target_track
+p27_p28_double_laptop_kinect_2,Cornell handover dataset,reshoot,25,0,no_target_track
+p28_p27_single_laptop_kinect_2,Cornell handover dataset,reshoot,25,0,no_target_track

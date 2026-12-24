@@ -1,0 +1,28 @@
+{
+  "source_video_id": "SIM-TRAIN-02_pickup",
+  "session_id": "SIM-TRAIN-02",
+  "reviewed": true,
+  "track_ids": {
+    "actor_a": 1,
+    "actor_b": 2,
+    "backpack_01": 3
+  },
+  "annotations": [
+    {
+      "source_video_id": "SIM-TRAIN-02_pickup",
+      "session_id": "SIM-TRAIN-02",
+      "participant_ids": [
+        "actor_a"
+      ],
+      "object_id": "backpack_01",
+      "object_category": "backpack",
+      "action": "pickup",
+      "contact_time": 6.9,
+      "completion_time": 7.32,
+      "visibility": "clear",
+      "outcome": "completed",
+      "annotation_status": "confirmed",
+      "notes": "Scripted scene timing and identities. Synthetic diagnostics only."
+    }
+  ]
+}

@@ -31,6 +31,7 @@ uploads/
 *.mov
 *.mkv
 !tests/fixtures/*.mp4
+!/docs/action-anticipation/examples/synthetic-pilot/videos/SIM-*.mp4
 
 # Model weights
 /models/
