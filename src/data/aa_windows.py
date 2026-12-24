@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from src.data.aa_features import FeatureCache
+from src.data.aa_features import FeatureCache, cached_history_issue
 from src.data.aa_labels import Event, Recording
 
 NONE = "none"
@@ -78,7 +78,7 @@ def build_windows(
     rec: Recording, cache: FeatureCache, horizons_s: tuple[float, ...], summary: WindowSummary
 ) -> list[Window]:
     steps = cache.steps
-    max_span = cache.history_s + 1.5 / cache.sample_hz
+    max_span = cache.max_window_span_s
     last_t = cache.last_timestamp
     rows: dict[tuple[int, tuple[int, ...]], list[tuple[dict, dict]]] = defaultdict(list)
     windows: list[Window] = []
@@ -88,14 +88,11 @@ def build_windows(
             key = (int(cand["object_id"]), tuple(int(p) for p in cand["person_ids"]))
             history = rows[key]
             history.append((frame, cand))
-            if not cand.get("ready", False) or len(history) < steps:
+            if not cand.get("ready", False) or cached_history_issue(history, steps, max_span):
                 summary.insufficient_data += 1
                 continue
             past = history[-steps:]
             t = float(frame["timestamp_s"])
-            if t - float(past[0][0]["timestamp_s"]) > max_span:
-                summary.insufficient_data += 1
-                continue
 
             people = frozenset(key[1])
             related = [ev for ev in rec.events if _matches(ev, key[0], people)]
