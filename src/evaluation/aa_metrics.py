@@ -91,17 +91,12 @@ def _ratio(a: float, b: float) -> float:
     return a / b if b else 0.0
 
 
-def event_metrics(
-    alerts: list[Alert],
-    events: list[TargetEvent],
-    horizon_s: float,
-    grouping_window_s: float,
-    footage_hours: float,
-    system_latency_s: float = 0.0,
-) -> dict:
+def match_events(alerts, events, horizon_s, grouping_window_s):
+    """Shared assignments for metrics and case-level diagnostics."""
     groups = group_alerts(alerts, grouping_window_s)
     used: set[int] = set()
     matched: list[tuple[TargetEvent, float]] = []
+    missed: list[TargetEvent] = []
 
     for ev in sorted(events, key=lambda e: e.target_time_s):
         best = None
@@ -116,9 +111,24 @@ def event_metrics(
             if ev.confirmed:
                 matched.append((ev, ev.target_time_s - best[1]))
 
+        elif ev.confirmed:
+            missed.append(ev)
+
     false_groups = [
         g for gi, g in enumerate(groups) if gi not in used
     ]
+    return groups, matched, missed, false_groups
+
+
+def event_metrics(
+    alerts: list[Alert],
+    events: list[TargetEvent],
+    horizon_s: float,
+    grouping_window_s: float,
+    footage_hours: float,
+    system_latency_s: float = 0.0,
+) -> dict:
+    groups, matched, missed, false_groups = match_events(alerts, events, horizon_s, grouping_window_s)
     required = [ev for ev in events if ev.confirmed]
     result: dict = {"alert_groups": len(groups)}
     for action in (*POSITIVE_ACTIONS, "all"):
@@ -134,7 +144,7 @@ def event_metrics(
         result[action] = {
             "events": len(req),
             "true_positive": len(tp),
-            "false_negative": len(req) - len(tp),
+            "false_negative": sum(action == "all" or ev.action == action for ev in missed),
             "false_alerts": len(fp),
             "event_recall": recall,
             "precision": precision,

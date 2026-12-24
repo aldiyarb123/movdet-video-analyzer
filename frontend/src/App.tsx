@@ -30,9 +30,11 @@ import CameraSessionCard from "./components/CameraSessionCard";
 import JobHistory from "./components/JobHistory";
 import ResultsViewer from "./components/ResultsViewer";
 import AnnotationScreen from "./components/aa/AnnotationScreen";
+import ErrorReviewScreen from "./components/aa/ErrorReviewScreen";
 import ForecastSettingsPanel from "./components/aa/ForecastSettingsPanel";
 import LabelComparisonScreen from "./components/aa/LabelComparisonScreen";
 import LiveCameraView from "./components/live/LiveCameraView";
+import SearchStudyScreen from "./components/study/SearchStudyScreen";
 import {
   openAnnotation,
   openComparison,
@@ -284,6 +286,19 @@ function App() {
     );
   }
 
+  // DIP-77: Missed events and false alerts from an imported error file
+  if (route.page === "errors") {
+    return (
+      <div className="app">
+        <AppHeader tag="Model Errors · DIP-77" />
+
+        <main className="container wideContainer">
+          <ErrorReviewScreen />
+        </main>
+      </div>
+    );
+  }
+
   // DIP-59: Live camera view of a started session
   if (route.page === "camera") {
     return (
@@ -297,6 +312,19 @@ function App() {
             onBack={openUpload}
             onOpenCamera={openLiveCamera}
           />
+        </main>
+      </div>
+    );
+  }
+
+  // DIP-75: Search-time study (no navigation while participants work)
+  if (route.page === "study") {
+    return (
+      <div className="app">
+        <AppHeader tag="Search-time study · DIP-75" navigation={false} />
+
+        <main className="container wideContainer">
+          <SearchStudyScreen />
         </main>
       </div>
     );

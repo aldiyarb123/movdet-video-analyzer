@@ -1,0 +1,90 @@
+// DIP-74: layout of the object-event timeline (pure functions, tested).
+// One lane per source; positions are percentages of the video duration.
+
+import {
+  eventSpan,
+  isUnconfirmedAnnotation,
+  type ObjectEvent,
+  type ObjectEventResponse,
+  type ObjectEventSearch,
+  type ObjectEventSource,
+} from "../../api/aa/objectEvents";
+import { frameAtTime } from "../overlayGeometry";
+
+export const LANE_ORDER: readonly ObjectEventSource[] = ["annotation", "contact", "alert"];
+
+export const LANE_LABELS: Record<ObjectEventSource, { title: string; hint: string }> = {
+  annotation: { title: "Annotations", hint: "human labels; ground truth only when confirmed" },
+  contact: { title: "Detected touches", hint: "wrist-distance rule, not reviewed" },
+  alert: { title: "Forecasts", hint: "model predictions, not observed events" },
+};
+
+/** Narrowest drawn width so a zero-length event stays clickable. */
+const MIN_WIDTH_PCT = 0.8;
+
+export interface TimelineItem {
+  event: ObjectEvent;
+  /** Left edge and width in percent of the duration. */
+  leftPct: number;
+  widthPct: number;
+  /** Contact marker (annotation/touch contact_s) in percent, or null (forecasts have none). */
+  contactPct: number | null;
+  /** Drawn as a prediction window, never as an observed span. */
+  prediction: boolean;
+  unconfirmed: boolean;
+}
+
+function pct(seconds: number, durationS: number): number {
+  return Math.min(100, Math.max(0, (seconds / durationS) * 100));
+}
+
+export function timelineItem(event: ObjectEvent, durationS: number): TimelineItem {
+  const duration = durationS > 0 ? durationS : Math.max(1, eventSpan(event).to);
+  const span = eventSpan(event);
+  const left = pct(span.from, duration);
+  const width = Math.max(MIN_WIDTH_PCT, pct(span.to, duration) - left);
+  return {
+    event,
+    leftPct: Math.min(left, 100 - MIN_WIDTH_PCT),
+    widthPct: width,
+    contactPct: event.source !== "alert" && event.contact_s !== null ? pct(event.contact_s, duration) : null,
+    prediction: event.source === "alert",
+    unconfirmed: isUnconfirmedAnnotation(event),
+  };
+}
+
+export function timelineLanes(events: readonly ObjectEvent[], durationS: number): Record<ObjectEventSource, TimelineItem[]> {
+  const result: Record<ObjectEventSource, TimelineItem[]> = { annotation: [], alert: [], contact: [] };
+  for (const event of events) result[event.source].push(timelineItem(event, durationS));
+  return result;
+}
+
+/**
+ * Frame of the original video to show for an event: the frame at `time_s`
+ * (annotation: contact, for a handover the receiver's first contact; touch:
+ * first contact sample; forecast: the moment the forecast was issued).
+ */
+export function eventSeekFrame(event: Pick<ObjectEvent, "time_s">, fps: number, frames: number): number {
+  return frameAtTime(event.time_s, fps, frames);
+}
+
+export function formatSeconds(seconds: number | null): string {
+  return seconds === null ? "—" : `${seconds.toFixed(2)} s`;
+}
+
+// ---- search state ---------------------------------------------------------------------
+
+export type SearchRequest = { id: number; search: ObjectEventSearch };
+export type SearchResult = { id: number; response: ObjectEventResponse } | { id: number; error: string };
+export type SearchState =
+  | { kind: "idle" }
+  | { kind: "loading" }
+  | { kind: "done"; response: ObjectEventResponse }
+  | { kind: "error"; text: string };
+
+/** Loading is derived: a request without a result for the same request ID (older results are ignored). */
+export function searchState(request: SearchRequest | null, result: SearchResult | null): SearchState {
+  if (!request) return { kind: "idle" };
+  if (!result || result.id !== request.id) return { kind: "loading" };
+  return "response" in result ? { kind: "done", response: result.response } : { kind: "error", text: result.error };
+}

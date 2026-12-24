@@ -171,6 +171,23 @@ docker compose up --build        # first build downloads PyTorch and the model, 
 
 Open http://localhost:8080 (web UI) or http://localhost:8000/docs (API). Stop with `Ctrl+C`; `docker compose down -v` also deletes stored jobs. `MOVDET_PROCESSOR=stub docker compose up` runs the API with the fake analysis.
 
+To start the stack with a reviewed GRU, its artifact directory must contain
+`manifest.json` and `weights.pt`. Supply an absolute path and a model ID for
+this release.
+
+```bash
+MOVDET_RELEASE_MODEL_DIR=/absolute/path/to/artifact MOVDET_RELEASE_MODEL_ID=pre-defense-2 \
+  docker compose -f docker-compose.yml -f docker-compose.model.yml up --build
+```
+
+Check `http://localhost:8080/api/anticipation/models/active` for the expected
+model ID, version, weight digest and `available` state. Then upload a consented
+sample in the web UI, enable anticipation and verify the resolved model in the
+job results. The registry and jobs persist in the same Compose data volume.
+A new release can use a new ID while retaining installed versions for rollback.
+For restarts that should retain a manual rollback, start with the base Compose
+file. The model override explicitly selects the declared release at startup.
+
 ### Backend and pipeline without Docker
 
 ```bash

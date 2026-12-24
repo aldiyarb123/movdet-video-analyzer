@@ -40,8 +40,24 @@ class FeatureCache:
         return float(self.schema["config"]["sample_hz"])
 
     @property
+    def max_window_span_s(self) -> float:
+        # Allow sampling jitter in histories stored by the DIP-52 extractor.
+        return self.history_s + 1.5 / self.sample_hz
+
+    @property
     def last_timestamp(self) -> float:
         return float(self.frames[-1]["timestamp_s"]) if self.frames else 0.0
+
+
+def cached_history_issue(history, steps: int, max_span_s: float) -> str | None:
+    """Check that the actual cached rows can supply a complete past-only window."""
+    if len(history) < steps:
+        return "incomplete_cached_history"
+    first = float(history[-steps][0]["timestamp_s"])
+    last = float(history[-1][0]["timestamp_s"])
+    if last - first > max_span_s:
+        return "cached_history_span_exceeded"
+    return None
 
 
 def compatibility_key(schema: dict) -> str:
