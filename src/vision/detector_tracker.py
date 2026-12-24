@@ -35,7 +35,7 @@ from src.vision.frame_processing import (
     DEFAULT_MODEL, TRACKERS, FrameObservation, VideoFrames, YoloFrameProcessor,
     check_cancelled, class_ids,
 )
-from src.vision.interaction_features import FeatureFrame
+from src.vision.interaction_features import FeatureFrame, box_iou
 
 
 class SingleObjectIdentity:
@@ -43,6 +43,9 @@ class SingleObjectIdentity:
 
     def __init__(self, class_name: str) -> None:
         self.class_name = class_name
+        self.detected_classes = (
+            {"backpack", "handbag", "suitcase"} if class_name in {"backpack", "suitcase"} else {class_name}
+        )
         self.track_id: int | None = None
         self.fragments: set[int] = set()
         self.ambiguous = False
@@ -50,26 +53,40 @@ class SingleObjectIdentity:
     def apply(self, observation: FrameObservation) -> FrameObservation:
         candidates = [
             (i, detection) for i, detection in enumerate(observation.detections)
-            if detection.class_name == self.class_name and detection.track_id is not None
+            if detection.class_name in self.detected_classes and detection.track_id is not None
         ]
-        if len(candidates) > 1:
-            self.ambiguous = True
-        if len(candidates) == 1 and not self.ambiguous:
-            raw_id = candidates[0][1].track_id
-            assert raw_id is not None
-            if self.track_id is None:
-                self.track_id = raw_id
-            self.fragments.add(raw_id)
+        if not candidates:
+            return observation
+        if not self.ambiguous:
+            leader_index, leader = max(candidates, key=lambda item: (
+                self.track_id is not None and item[1].track_id == self.track_id, item[1].confidence))
+            # Adjacent tracker IDs may describe the same box when the detector changes its class vote.
+            self.ambiguous = any(box_iou(detection.box_xyxy, leader.box_xyxy) < 0.55
+                                 for _, detection in candidates)
+            if not self.ambiguous:
+                if self.track_id is None:
+                    self.track_id = leader.track_id
+                duplicate_indices = {index for index, _ in candidates if index != leader_index}
+                for _, detection in candidates:
+                    assert detection.track_id is not None
+                    self.fragments.add(detection.track_id)
+                detections = tuple(
+                    replace(detection, track_id=self.track_id, class_name=self.class_name)
+                    if index == leader_index else detection
+                    for index, detection in enumerate(observation.detections)
+                    if index not in duplicate_indices
+                )
+                return replace(observation, detections=detections)
         known = [(index, detection) for index, detection in candidates if detection.track_id in self.fragments]
         if len(known) != 1:
             return observation
         index, detection = known[0]
-        if detection.track_id == self.track_id:
+        if detection.track_id == self.track_id and detection.class_name == self.class_name:
             return observation
-        if any(other.track_id == self.track_id for other in observation.detections):
+        if any(i != index and other.track_id == self.track_id for i, other in enumerate(observation.detections)):
             return observation
         detections = list(observation.detections)
-        detections[index] = replace(detection, track_id=self.track_id)
+        detections[index] = replace(detection, track_id=self.track_id, class_name=self.class_name)
         return replace(observation, detections=tuple(detections))
 
 

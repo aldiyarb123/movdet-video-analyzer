@@ -488,13 +488,15 @@ function App() {
 
             {source === "file" && identityClasses.some((name) => classes.includes(name)) && (
               <label className="fieldLabel" htmlFor="single-object">
-                One item of its kind in the video
+                Keep one object name across the video
                 <select id="single-object"
                   value={classes.includes(singleObjectClass) ? singleObjectClass : ""}
                   onChange={(event) => setSingleObjectClass(event.target.value as TargetClass | "")}>
                   <option value="">Track items separately</option>
                   {identityClasses.filter((name) => classes.includes(name)).map((name) => (
-                    <option key={name} value={name}>One {name} · keep its name when it returns</option>
+                    <option key={name} value={name}>
+                      {name === "laptop" ? "The only laptop is Laptop 1" : `The only bag is a ${name}`}
+                    </option>
                   ))}
                 </select>
               </label>
