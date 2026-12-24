@@ -2,35 +2,54 @@
 
 Method and definitions: [docs/action-anticipation/dip-79.md](../action-anticipation/dip-79.md).
 
-> **PLACEHOLDER: no measurements yet.** Run the commands below on the demo MacBook and paste the
-> real output. Do not edit numbers by hand. Keep `results.json` locally (`out/` is git-ignored) or
-> attach it to the YouTrack issue.
+> **Diagnostic weights: latency only, no quality claim** (artifact purpose `test_fixture`).
+> `results.json` is kept locally (`out/` is git-ignored).
 
 ## Run
 
 | Field | Value |
 |---|---|
-| Date | _TODO_ |
-| Run ID | _TODO (out/latency/&lt;run_id&gt;)_ |
-| Commit | _TODO (from report.md)_ |
-| Power | _TODO: mains / battery, low power mode off_ |
-| Hardware | _TODO: CPU, cores, RAM, GPU (from report.md)_ |
-| Software | _TODO: macOS, Python, torch, ultralytics, OpenCV_ |
-| Model | _TODO: model_id, version, weights SHA-256 (first 12), purpose_ |
-| Input | _TODO: video name, SHA-256 (first 12), resolution, replay FPS, frames, warm-up_ |
-| Diagnostic weights | _TODO: yes/no (if yes: latency only, no quality claim)_ |
+| Date | 2026-12-24 (created_at 2026-12-24T05:55:25Z) |
+| Run ID | `20261224T055525Z-512bc6ad` (out/latency/20261224T055525Z-512bc6ad) |
+| Commit | `c5a0f740ad02e5c63355cd00e9d4c6fdab80ecd6` (dirty: false) |
+| Power | Mains |
+| Hardware | Apple M4, 10 cores, 16.0 GB RAM, GPU: Apple MPS (Apple M4); torch threads 8 |
+| Software | macOS-26.6.2-arm64-arm-64bit, Python 3.11.18, torch 2.15.0, ultralytics 8.4.231, OpenCV 5.1.0.95, numpy 2.4.6 |
+| Model | `diagnostic-latency` diagnostic-latency-v1, weights SHA-256 `86aaa1985f7f…`, purpose `test_fixture` |
+| Input | `vtest.avi` (public OpenCV sample), SHA-256 `45cddc9490be…`, 768×576, replayed at 10.0 FPS, 600 frames, warm-up 30 frames; matched input: true |
+| Diagnostic weights | Yes: latency only, no quality claim |
 
 ## Commands
 
 ```bash
-# paste the exact commands you ran
+python -m src.evaluation.latency_benchmark --video data/vtest.avi \
+  --devices cpu,mps --fps 10 --frames 600 --warmup 30 \
+  --diagnostic-model --latency-records --out out/latency
 ```
 
-## Results (paste the tables from report.md)
+## Results (from report.md)
 
-_TODO_
+| Device | n fc | Frame→forecast median / p95 / max (ms) | n alert | Frame→alert median / p95 (ms) | Proc. FPS | Capacity FPS | Late | > horizon |
+|---|---|---|---|---|---|---|---|---|
+| cpu | 0 | – / – / – | 0 | – / – | 10.1 | 22.0 | 12/570 | – |
+| mps | 0 | – / – / – | 0 | – / – | 10.2 | 17.3 | 13/570 | – |
+
+Stage medians (ms):
+
+| Device | decode_ms | detect_track_ms | pose_features_ms | forecast_ms | gru_forward_ms | gru_inference_ms | alert_ms |
+|---|---|---|---|---|---|---|---|
+| cpu | 0.32 | 22.51 | 21.85 | 0.02 | – | – | 0.73 |
+| mps | 0.65 | 32.55 | 25.59 | 0.03 | – | – | 1.85 |
+
+Not measured: sensor exposure, camera transport, network to the browser, screen display.
 
 ## Observations
 
-_TODO: 2–4 sentences, e.g. which device meets 10 FPS, frame→forecast median/p95, whether any
-forecast exceeded its horizon, and which stage dominates._
+- Both devices keep up with the 10 FPS replay (processing 10.1 FPS on CPU and 10.2 FPS on MPS).
+  The capacity, meaning the most frames per second the pipeline could handle, is 22.0 FPS on CPU
+  and 17.3 FPS on MPS.
+- On this machine, CPU is faster than MPS for detection/tracking (median 22.51 ms vs 32.55 ms) and
+  for pose features (median 21.85 ms vs 25.59 ms).
+- The run produced 0 forecasts and 0 alerts on both devices. `vtest.avi` contains no target object
+  (backpack, laptop or suitcase), so **this run did not measure frame→forecast or frame→alert
+  latency**. Measuring them needs a clip that contains a target object.
