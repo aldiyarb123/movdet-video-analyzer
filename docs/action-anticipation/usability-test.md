@@ -136,22 +136,24 @@ estimate.
 
 ### Difficulties, fixes and re-checks
 
-Each difficulty has its own row. The re-check of the same step with a participant is done by
-the facilitator after the fixes and recorded in a separate commit.
+Each difficulty has its own row. Fixes are on branch `DIP-62-usability-results`. The re-check
+of the same step with a participant is done by the facilitator after the fixes and recorded
+in a separate commit; until then the column is empty and no fix is claimed to have solved
+the difficulty.
 
 | # | Participant | Step | Difficulty (what happened, quote) | Fix | Commit | Re-check (who, date, result) |
 |---|---|---|---|---|---|---|
-| D1 | P02 | T1 | Did not understand which section holds the processed videos (81 s). | | | |
-| D2 | P01 | T2 | Did not understand at once where the person–backpack interaction was shown; looked for information about the person. | | | |
-| D3 | P02 | T2 | First clicked the person, not the backpack. | | | |
-| D4 | P03 | T2 | Looked for the interaction time (103 s). | | | |
-| D5 | P02 | T3 | Needed an assist: did not understand how to go from the object to the moment. | | | |
-| D6 | P03 | T4 | At first thought the box had disappeared. | | | |
-| D7 | P01 | T5 | Saw the empty log and at first thought they had opened the section incorrectly. | | | |
-| D8 | P01 | T6 | Did not find the export button at once. | | | |
-| D9 | P02 | T6 | Searched for a long time for the export button inside the alert log. | | | |
-| D10 | P02 | T7 | Needed an assist: did not understand how to place a mark. | | | |
-| D11 | P03 | T7 | Did not notice the annotation controls at once. | | | |
-| D12 | P01 | Debrief | Wanted clearer labelling of the export and annotation buttons. | | | |
-| D13 | P02 | Debrief | No hints next to the buttons; "not always clear what will happen after a click". | | | |
-| D14 | P03 | Debrief | Wanted faster switching between objects and their related events. | | | |
+| D1 | P02 | T1 | Did not understand which section holds the processed videos (81 s). | Header link **Recent analyses** (`#/recent`) scrolls to the list of processed videos, renamed "Recent analyses (processed videos)" with "Open result" buttons. | `bef45d4` | |
+| D2 | P01 | T2 | Did not understand at once where the person–backpack interaction was shown; looked for information about the person. | Object events list titled "Who interacted with the item, and when"; each row starts with the time and a plain sentence (e.g. "Person #3 picked up backpack #7"). | `7a1be3c` | |
+| D3 | P02 | T2 | First clicked the person, not the backpack. | Clicking a person box or track shows a hint that events are searched per item, with buttons for the items visible in the frame; the hint scrolls into view. | `323f9f1` | |
+| D4 | P03 | T2 | Looked for the interaction time (103 s). | Interaction time shown first and enlarged in every event row. | `7a1be3c` | |
+| D5 | P02 | T3 | Needed an assist: did not understand how to go from the object to the moment. | Explicit "▶ Go to *t* s" button in every event row. | `7a1be3c` | |
+| D6 | P03 | T4 | At first thought the box had disappeared. | Under the player: "Track #N (class) not detected in this frame", with when it was last/next seen. | `ebcc853` | |
+| D7 | P01 | T5 | Saw the empty log and at first thought they had opened the section incorrectly. | Empty log explains itself: "No saved alerts", that this is the right page, whether filters or an empty log cause it, and that no trained model is installed (from `GET /api/anticipation/models`). | `5104dab` | |
+| D8 | P01 | T6 | Did not find the export button at once. | Export moved to its own "⬇ Export alerts" card with a primary "Download CSV" button; "Export this job's alerts (CSV)" button in the results viewer opens the log filtered to the job. | `5f03a87` | |
+| D9 | P02 | T6 | Searched for a long time for the export button inside the alert log. | Same as D8. | `5f03a87` | |
+| D10 | P02 | T7 | Needed an assist: did not understand how to place a mark. | First-visit guide "How to mark a moment" (4 steps) on the annotation screen; reopened with "? How to mark a moment". | `03e5b3b` | |
+| D11 | P03 | T7 | Did not notice the annotation controls at once. | Same guide names the controls (+ Pickup / + Handover, "Set = frame N", Save / Export); the annotation entry is the primary button "✎ Mark moments (annotate) →". | `03e5b3b`, `f1fbf82` | |
+| D12 | P01 | Debrief | Wanted clearer labelling of the export and annotation buttons. | D8 export changes and the prominent annotation entry button. | `5f03a87`, `f1fbf82` | |
+| D13 | P02 | Debrief | No hints next to the buttons; "not always clear what will happen after a click". | Tooltips on non-obvious controls in the results viewer, object events and annotation screen, saying what happens on click. | `a7623f9` | |
+| D14 | P03 | Debrief | Wanted faster switching between objects and their related events. | Partly: item buttons in the person hint and the per-row jump to the moment. No new navigation between objects was added. | `323f9f1`, `7a1be3c` | |
