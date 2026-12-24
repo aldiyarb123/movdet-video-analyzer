@@ -632,3 +632,9 @@ select {
   opacity: 1;
   text-decoration: underline;
 }
+
+/* DIP-62 usability fix (D1): the list of processed videos, opened from the header. */
+.historyCard.focused {
+  border: 2px solid #2563eb;
+  scroll-margin-top: 16px;
+}

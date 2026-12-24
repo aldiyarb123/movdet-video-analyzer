@@ -1,7 +1,7 @@
 // Shared header with the main navigation (DIP-62 adds the alert log link,
-// DIP-76 the label comparison, DIP-75 the search-time study).
+// DIP-76 the label comparison, DIP-75 the search-time study, DIP-62 recent analyses).
 
-import { openAlertLog, openComparison, openStudy, openUpload } from "../navigation";
+import { openAlertLog, openComparison, openRecentAnalyses, openStudy, openUpload } from "../navigation";
 
 interface AppHeaderProps {
   tag: string;
@@ -26,6 +26,14 @@ export default function AppHeader({ tag, navigation = true }: AppHeaderProps) {
       <nav className="headerNav" aria-label="Main">
         <button type="button" className="headerLink" onClick={openUpload}>
           New analysis
+        </button>
+        <button
+          type="button"
+          className="headerLink"
+          onClick={openRecentAnalyses}
+          title="Processed videos: open the result of an earlier analysis"
+        >
+          Recent analyses
         </button>
         <button type="button" className="headerLink" onClick={() => openAlertLog()}>
           Alert log

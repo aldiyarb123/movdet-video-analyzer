@@ -1,6 +1,7 @@
 // DIP-62 usability fixes in the results viewer (difficulties D3–D6 in usability-test.md).
 import { describe, expect, it } from "vitest";
 import type { ObjectEvent } from "../../api/aa/objectEvents";
+import { parseRoute } from "../../navigation";
 import { eventSentence, personSelectionHint } from "./objectEventTimeline";
 
 describe("person selection hint (D3)", () => {
@@ -42,5 +43,12 @@ describe("event sentence (D2, D4, D5)", () => {
     expect(eventSentence({ kind: "pickup", source: "alert", object, participants: [person(3, "actor")] })).toBe(
       "Forecast: pickup of backpack #7 by person #3 (prediction, not observed)"
     );
+  });
+});
+
+describe("recent analyses route (D1)", () => {
+  it("opens the upload page at the list of processed videos", () => {
+    expect(parseRoute("#/recent")).toEqual({ page: "upload", recent: true });
+    expect(parseRoute("#/")).toEqual({ page: "upload" });
   });
 });

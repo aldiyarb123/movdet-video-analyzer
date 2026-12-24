@@ -28,7 +28,7 @@ npm test         # vitest unit tests
 ## Results viewer (DIP-48)
 
 - After `POST /api/jobs` the app navigates to `#/jobs/<id>`. A page reload keeps
-  the job; older jobs are opened from **Recent Jobs**.
+  the job; older jobs are opened from **Recent analyses** (header link, `#/recent`).
 - Status comes from Server-Sent Events (`/api/jobs/{id}/events`). If the stream
   breaks before a final status, the client polls `GET /api/jobs/{id}` every second.
 - After `done` the viewer loads `/api/jobs/{id}/video` and `/api/jobs/{id}/tracks`.

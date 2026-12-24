@@ -600,7 +600,7 @@ function App() {
           </div>
         )}
 
-        <JobHistory lastJobId={readLastJob()} onOpen={openJob} />
+        <JobHistory lastJobId={readLastJob()} onOpen={openJob} focus={route.page === "upload" && route.recent === true} />
 
         <p className="footerNote">
           MotionScope Diploma Project · Frontend

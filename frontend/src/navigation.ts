@@ -6,12 +6,13 @@
 // "#/compare" compares two independent label files (DIP-76); "#/compare?job=<id>"
 // takes the frame rate and video from that job.
 // "#/study" is the DIP-75 search-time study (facilitator setup, runs, results).
+// "#/recent" is the upload page scrolled to the list of processed videos (DIP-62 usability fix).
 // The hash survives page reloads; the last opened job is also kept in localStorage.
 
 import { useSyncExternalStore } from "react";
 
 export type Route =
-  | { page: "upload" }
+  | { page: "upload"; recent?: true }
   | { page: "job"; jobId: string; startTimeS: number | null }
   | { page: "annotate"; jobId: string }
   | { page: "camera"; cameraId: string }
@@ -39,6 +40,7 @@ export function parseRoute(hash: string): Route {
   if (path === "#/alerts") return { page: "alerts", query };
   if (path === "#/compare") return { page: "compare", jobId: new URLSearchParams(query).get("job") || null };
   if (path === "#/study") return { page: "study" };
+  if (path === "#/recent") return { page: "upload", recent: true };
   const alert = /^#\/alerts\/([^/?#]+)$/.exec(path);
   if (alert) return { page: "alert", alertId: decodeURIComponent(alert[1]), query };
   return { page: "upload" };
@@ -93,6 +95,11 @@ export function openComparison(jobId: string | null = null): void {
 /** DIP-75: search-time study. */
 export function openStudy(): void {
   window.location.hash = "#/study";
+}
+
+/** DIP-62 usability fix (D1): the list of processed videos on the upload page. */
+export function openRecentAnalyses(): void {
+  window.location.hash = "#/recent";
 }
 
 export function openUpload(): void {
