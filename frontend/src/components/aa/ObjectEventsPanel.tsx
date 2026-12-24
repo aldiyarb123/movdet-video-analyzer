@@ -2,7 +2,7 @@
 // Uses the DIP-68 search (GET /api/jobs/{id}/object-events). Forecasts are drawn
 // as prediction windows and never as observed events; scores are never percentages.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   OBJECT_CLASSES,
   OBJECT_EVENT_KINDS,
@@ -25,6 +25,7 @@ import {
   LANE_LABELS,
   LANE_ORDER,
   formatSeconds,
+  personSelectionHint,
   searchState,
   timelineLanes,
   type SearchRequest,
@@ -43,6 +44,10 @@ interface ObjectEventsPanelProps {
   onSeek: (seconds: number) => void;
   /** Tracker IDs to emphasize on the video with their role; null clears. */
   onHighlight: (tracks: Map<number, string> | null) => void;
+  /** DIP-62: a person that was clicked instead of an item, with the items visible now. */
+  personHintId?: number | null;
+  itemsInFrame?: readonly { id: number; class: string }[];
+  onDismissPersonHint?: () => void;
 }
 
 const KIND_LABELS: Record<ObjectEventKind, string> = { touch: "touch", pickup: "pickup", handover: "handover" };
@@ -127,6 +132,9 @@ export default function ObjectEventsPanel({
   onObjectChange,
   onSeek,
   onHighlight,
+  personHintId = null,
+  itemsInFrame = [],
+  onDismissPersonHint,
 }: ObjectEventsPanelProps) {
   const objectTracks = useMemo(
     () => tracks.tracks.filter((track) => (OBJECT_CLASSES as readonly string[]).includes(track.class)),
@@ -143,6 +151,12 @@ export default function ObjectEventsPanel({
   const [request, setRequest] = useState<SearchRequest | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
   const state = searchState(request, result);
+  const personHintRef = useRef<HTMLDivElement>(null);
+
+  // The panel is below the video: bring the person hint into view when it appears.
+  useEffect(() => {
+    if (personHintId !== null) personHintRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [personHintId]);
 
   const durationS = tracks.fps > 0 ? tracks.frames / tracks.fps : 0;
   const start = parseTime(startText);
@@ -238,6 +252,28 @@ export default function ObjectEventsPanel({
         Click a laptop, backpack or suitcase box on the video (or its track) to see who touched, lifted or received it
         and when. Forecasts are model predictions and are drawn separately from observed events.
       </p>
+
+      {personHintId !== null && (
+        <div className="personHint" role="status" ref={personHintRef}>
+          <p>{personSelectionHint(personHintId, itemsInFrame)}</p>
+          <div className="rowActions">
+            {itemsInFrame.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="secondaryButton"
+                onClick={() => onObjectChange(item.id)}
+                title={`Search events of ${item.class} #${item.id}`}
+              >
+                {item.class} #{item.id}
+              </button>
+            ))}
+            <button type="button" className="linkButton" onClick={onDismissPersonHint}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="objectEventForm">
         <label>

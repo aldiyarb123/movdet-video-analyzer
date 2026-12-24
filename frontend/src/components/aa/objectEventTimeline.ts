@@ -88,3 +88,11 @@ export function searchState(request: SearchRequest | null, result: SearchResult 
   if (!result || result.id !== request.id) return { kind: "loading" };
   return "response" in result ? { kind: "done", response: result.response } : { kind: "error", text: result.error };
 }
+
+/** DIP-62 usability fix (D3): what to tell someone who clicked a person instead of an item. */
+export function personSelectionHint(personId: number, itemsInFrame: readonly { id: number; class: string }[]): string {
+  const start = `#${personId} is a person. Events are searched per item: to see who touched an item and when, `;
+  return itemsInFrame.length > 0
+    ? `${start}click the item's box on the video or pick it here:`
+    : `${start}choose the item under “Item” below (no laptop, backpack or suitcase is visible in this frame).`;
+}

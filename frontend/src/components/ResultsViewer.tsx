@@ -87,6 +87,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   // DIP-74: item chosen for the object-event search and participants to emphasize.
   const [searchObjectId, setSearchObjectId] = useState<number | null>(null);
   const [eventHighlight, setEventHighlight] = useState<Map<number, string> | null>(null);
+  // DIP-62 usability fix (D3): a clicked person explains how to choose an item instead.
+  const [personHintId, setPersonHintId] = useState<number | null>(null);
   const playerRef = useRef<TrackOverlayPlayerHandle>(null);
 
   // Status: SSE with polling fallback, until done/failed/cancelled.
@@ -204,17 +206,24 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     setSelectedTrackId(track.id);
     playerRef.current?.seekToFrame(track.first_frame);
     if ((OBJECT_CLASSES as readonly string[]).includes(track.class)) chooseSearchObject(track.id);
+    else setPersonHintId(track.class === "person" ? track.id : null);
   }
 
   // DIP-74: clicking an item box selects it for the search without moving the video.
+  // DIP-62: person boxes are clickable too, but only to show how to choose an item.
   function selectItemBox(trackId: number) {
     setSelectedTrackId(trackId);
+    if (tracks?.tracks.find((track) => track.id === trackId)?.class === "person") {
+      setPersonHintId(trackId);
+      return;
+    }
     chooseSearchObject(trackId);
   }
 
   function chooseSearchObject(trackId: number | null) {
     setSearchObjectId(trackId);
     setEventHighlight(null);
+    if (trackId !== null) setPersonHintId(null);
   }
 
   function isInCurrentFrame(track: Track): boolean {
@@ -379,7 +388,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 forecastHighlights={forecastHighlights}
                 startFrame={startTimeS !== null ? frameAtTime(startTimeS, tracks.fps, tracks.frames) : null}
                 onVideoError={() => setVideoError(true)}
-                clickableClasses={OBJECT_CLASSES}
+                clickableClasses={BOX_CLICK_CLASSES}
                 onBoxClick={selectItemBox}
                 emphasizedTracks={eventHighlight ?? undefined}
               />
@@ -471,6 +480,11 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           onObjectChange={chooseSearchObject}
           onSeek={seekToTime}
           onHighlight={setEventHighlight}
+          personHintId={personHintId}
+          itemsInFrame={tracks.tracks.filter(
+            (track) => (OBJECT_CLASSES as readonly string[]).includes(track.class) && isInCurrentFrame(track)
+          )}
+          onDismissPersonHint={() => setPersonHintId(null)}
         />
       )}
 
@@ -521,6 +535,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     </div>
   );
 }
+
+const BOX_CLICK_CLASSES: readonly string[] = [...OBJECT_CLASSES, "person"];
 
 /** Latest sampled forecast frame at or before a video frame (frames are in order). */
 function latestFrameAtOrBefore(frames: readonly ForecastFrame[], frameId: number): ForecastFrame | null {

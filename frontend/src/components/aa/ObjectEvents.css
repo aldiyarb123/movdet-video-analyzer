@@ -238,3 +238,17 @@
     margin-left: 0;
   }
 }
+
+/* DIP-62 usability fix (D3): hint after clicking a person instead of an item. */
+.personHint {
+  margin: 10px 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #93c5fd;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1e3a8a;
+}
+
+.personHint p {
+  margin: 0 0 8px;
+}
