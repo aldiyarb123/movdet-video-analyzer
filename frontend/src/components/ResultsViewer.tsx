@@ -24,7 +24,10 @@ import { highlightsByFrame } from "./aa/forecastHighlights";
 import ObjectEventsPanel from "./aa/ObjectEventsPanel";
 import { OBJECT_CLASSES } from "../api/aa/objectEvents";
 import ForecastSummaryPanel, { type ForecastLoadError } from "./aa/ForecastSummaryPanel";
+import { openAlertLog } from "../navigation";
+import { queryFromFilters } from "./alerts/alertFilters";
 import { frameAtTime } from "./overlayGeometry";
+import { trackAbsenceNote } from "./trackPresence";
 import TrackOverlayPlayer, { type TrackOverlayPlayerHandle } from "./TrackOverlayPlayer";
 import "./ResultsViewer.css";
 
@@ -85,6 +88,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
   // DIP-74: item chosen for the object-event search and participants to emphasize.
   const [searchObjectId, setSearchObjectId] = useState<number | null>(null);
   const [eventHighlight, setEventHighlight] = useState<Map<number, string> | null>(null);
+  // DIP-62 usability fix (D3): a clicked person explains how to choose an item instead.
+  const [personHintId, setPersonHintId] = useState<number | null>(null);
   const playerRef = useRef<TrackOverlayPlayerHandle>(null);
 
   // Status: SSE with polling fallback, until done/failed/cancelled.
@@ -202,23 +207,33 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     setSelectedTrackId(track.id);
     playerRef.current?.seekToFrame(track.first_frame);
     if ((OBJECT_CLASSES as readonly string[]).includes(track.class)) chooseSearchObject(track.id);
+    else setPersonHintId(track.class === "person" ? track.id : null);
   }
 
   // DIP-74: clicking an item box selects it for the search without moving the video.
+  // DIP-62: person boxes are clickable too, but only to show how to choose an item.
   function selectItemBox(trackId: number) {
     setSelectedTrackId(trackId);
+    if (tracks?.tracks.find((track) => track.id === trackId)?.class === "person") {
+      setPersonHintId(trackId);
+      return;
+    }
     chooseSearchObject(trackId);
   }
 
   function chooseSearchObject(trackId: number | null) {
     setSearchObjectId(trackId);
     setEventHighlight(null);
+    if (trackId !== null) setPersonHintId(null);
   }
 
   function isInCurrentFrame(track: Track): boolean {
     return track.boxes.some(([frame]) => frame === currentFrame);
   }
 
+  const selectedTrack = tracks?.tracks.find((track) => track.id === selectedTrackId) ?? null;
+  const absenceNote =
+    selectedTrack && tracks && showOverlay ? trackAbsenceNote(selectedTrack, currentFrame, tracks.fps) : null;
   const canCancel = job?.status === "queued" || job?.status === "running";
   const progress = Math.round((job?.progress ?? 0) * 100);
 
@@ -234,8 +249,25 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
         </div>
         <div className="headingActions">
           {isDone && onAnnotate && (
-            <button className="backButton" onClick={onAnnotate}>
-              Annotate interactions →
+            // DIP-62 usability fix (D10–D12): the way to annotation is the main action of the heading.
+            <button
+              type="button"
+              className="primaryButton compact"
+              onClick={onAnnotate}
+              title="Open the annotation screen to mark pickup/handover moments frame by frame"
+            >
+              ✎ Mark moments (annotate) →
+            </button>
+          )}
+          {isDone && (
+            // DIP-62 usability fix (D8, D9): the export lives in the alert log; this opens it filtered to the job.
+            <button
+              type="button"
+              className="backButton"
+              onClick={() => openAlertLog(queryFromFilters({ run_id: jobId }))}
+              title="Open the alert log filtered to this job, where its alerts can be downloaded as CSV"
+            >
+              ⬇ Export this job&apos;s alerts (CSV)
             </button>
           )}
           {onBack && (
@@ -317,6 +349,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                   type="button"
                   className="linkButton"
                   onClick={() => onReuseSettings(job.settings)}
+                  title="Open the upload page with this job's settings filled in"
                 >
                   Reuse these settings
                 </button>
@@ -359,10 +392,16 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                 forecastHighlights={forecastHighlights}
                 startFrame={startTimeS !== null ? frameAtTime(startTimeS, tracks.fps, tracks.frames) : null}
                 onVideoError={() => setVideoError(true)}
-                clickableClasses={OBJECT_CLASSES}
+                clickableClasses={BOX_CLICK_CLASSES}
                 onBoxClick={selectItemBox}
                 emphasizedTracks={eventHighlight ?? undefined}
               />
+            )}
+
+            {absenceNote && (
+              <p className="trackAbsence" role="status">
+                {absenceNote}
+              </p>
             )}
 
             <div className="videoInformation">
@@ -374,7 +413,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
               <p className="errorText">The API reported no FPS; frames cannot be matched to the video.</p>
             )}
 
-            <label className="overlayToggle">
+            <label className="overlayToggle" title="Draw the tracker boxes and IDs over the video">
               <input
                 type="checkbox"
                 checked={showOverlay}
@@ -399,7 +438,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
               </div>
             ) : (
               <>
-                <label className="overlayToggle">
+                <label className="overlayToggle" title="Hide tracks that stayed in place">
                   <input
                     type="checkbox"
                     checked={movingOnly}
@@ -417,6 +456,7 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
                           type="button"
                           className={track.id === selectedTrackId ? "trackItem selected" : "trackItem"}
                           onClick={() => selectTrack(track)}
+                          title="Select this track and jump to its first frame"
                         >
                           <div>
                             <strong>
@@ -450,6 +490,11 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
           onObjectChange={chooseSearchObject}
           onSeek={seekToTime}
           onHighlight={setEventHighlight}
+          personHintId={personHintId}
+          itemsInFrame={tracks.tracks.filter(
+            (track) => (OBJECT_CLASSES as readonly string[]).includes(track.class) && isInCurrentFrame(track)
+          )}
+          onDismissPersonHint={() => setPersonHintId(null)}
         />
       )}
 
@@ -500,6 +545,8 @@ export default function ResultsViewer({ jobId, onBack, onAnnotate, onReuseSettin
     </div>
   );
 }
+
+const BOX_CLICK_CLASSES: readonly string[] = [...OBJECT_CLASSES, "person"];
 
 /** Latest sampled forecast frame at or before a video frame (frames are in order). */
 function latestFrameAtOrBefore(frames: readonly ForecastFrame[], frameId: number): ForecastFrame | null {

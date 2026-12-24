@@ -1,16 +1,23 @@
 // Recent jobs (GET /api/jobs) so an older result can be reopened.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, listJobs, type Job } from "../api/jobs";
 
 interface JobHistoryProps {
   lastJobId: string | null;
   onOpen: (jobId: string) => void;
+  /** DIP-62: scroll here when opened from the header link "Recent analyses". */
+  focus?: boolean;
 }
 
 const MAX_ROWS = 10;
 
-export default function JobHistory({ lastJobId, onOpen }: JobHistoryProps) {
+export default function JobHistory({ lastJobId, onOpen, focus = false }: JobHistoryProps) {
+  const sectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (focus) sectionRef.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [focus]);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -33,9 +40,9 @@ export default function JobHistory({ lastJobId, onOpen }: JobHistoryProps) {
   }
 
   return (
-    <section className="card historyCard">
+    <section className={focus ? "card historyCard focused" : "card historyCard"} ref={sectionRef} id="recent-analyses">
       <div className="historyHeading">
-        <h2>Recent Jobs</h2>
+        <h2>Recent analyses (processed videos)</h2>
         <button type="button" className="linkButton" onClick={retry}>
           Refresh
         </button>
@@ -73,8 +80,8 @@ export default function JobHistory({ lastJobId, onOpen }: JobHistoryProps) {
                 <td>{job.status}</td>
                 <td>{job.summary ? job.summary.tracks_total : "—"}</td>
                 <td>
-                  <button type="button" className="linkButton" onClick={() => onOpen(job.id)}>
-                    Open
+                  <button type="button" className="linkButton" onClick={() => onOpen(job.id)} title="Open the result of this analysis">
+                    Open result
                   </button>
                 </td>
               </tr>

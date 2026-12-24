@@ -15,6 +15,7 @@ import {
   saveLocalDraft,
   type OpenedSource,
 } from "../../api/aa/annotations";
+import { ANNOTATION_HELP_STEPS, dismissAnnotationHelp, shouldShowAnnotationHelp } from "./annotationHelp";
 import { exportFileName, normalizeAnnotation, normalizeLabelFile, parseLabelFile, serializeLabelFile } from "../../api/aa/labelFile";
 import { OUTCOMES_BY_ACTION, type AaAction, type Annotation, type LabelFile } from "../../api/aa/types";
 import { hasErrors, validateLabelFile, type ValidationIssue } from "../../api/aa/validation";
@@ -98,6 +99,7 @@ function summary(annotation: Annotation): string {
 }
 
 export default function AnnotationScreen({ jobId, onBack, onCompare }: AnnotationScreenProps) {
+  const [showHelp, setShowHelp] = useState(() => shouldShowAnnotationHelp());
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -403,10 +405,38 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
             {(tracks.frames / (tracks.fps || 1)).toFixed(2)} s
           </p>
         </div>
-        <button className="backButton" onClick={onBack}>
-          ← Back to results
-        </button>
+        <div className="headingActions">
+          {!showHelp && (
+            <button type="button" className="linkButton" onClick={() => setShowHelp(true)} title="Show the short guide again">
+              ? How to mark a moment
+            </button>
+          )}
+          <button className="backButton" onClick={onBack}>
+            ← Back to results
+          </button>
+        </div>
       </div>
+
+      {showHelp && (
+        <section className="resultsCard annotationHelp" role="note" aria-label="How to mark a moment">
+          <h2>How to mark a moment</h2>
+          <ol>
+            {ANNOTATION_HELP_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+          <button
+            type="button"
+            className="primaryButton compact"
+            onClick={() => {
+              dismissAnnotationHelp();
+              setShowHelp(false);
+            }}
+          >
+            Got it
+          </button>
+        </section>
+      )}
 
       <div className="annotationLayout">
         <section className="resultsCard playerColumn">
@@ -472,13 +502,13 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
               </p>
             )}
             <div className="fileActions">
-              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading}>
+              <button type="button" className="primaryButton compact" onClick={() => void saveToServer()} disabled={uploading} title="Store these labels on the server; object-event search then uses them">
                 {uploading ? "Saving to server…" : "Save to server"}
               </button>
-              <button type="button" className="secondaryButton" onClick={exportFile}>
+              <button type="button" className="secondaryButton" onClick={exportFile} title="Download the labels as a JSON file (the hand-off to training)">
                 Export JSON
               </button>
-              <button type="button" className="secondaryButton" onClick={() => importRef.current?.click()}>
+              <button type="button" className="secondaryButton" onClick={() => importRef.current?.click()} title="Load labels from a JSON file into this screen">
                 Import JSON…
               </button>
               <input
@@ -488,10 +518,10 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
                 className="hiddenInput"
                 onChange={(event) => void importFile(event.target.files?.[0])}
               />
-              <button type="button" className="secondaryButton" onClick={onCompare}>
+              <button type="button" className="secondaryButton" onClick={onCompare} title="Compare two label files of this recording made by different people">
                 Compare independent labels…
               </button>
-              <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()}>
+              <button type="button" className="linkButton dangerLink" onClick={() => void discardDraft()} title="Delete the unsaved local draft of this job (asks first)">
                 Discard draft
               </button>
             </div>
@@ -540,9 +570,9 @@ export default function AnnotationScreen({ jobId, onBack, onCompare }: Annotatio
           <section className="resultsCard">
             <h2>Episodes</h2>
             <div className="fileActions">
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("pickup")}>+ Pickup</button>
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("handover")}>+ Handover</button>
-              <button type="button" className="secondaryButton" onClick={() => addAnnotation("no_event")}>+ No event</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("pickup")} title="Add a pickup episode; then set its times with “Set = frame”">+ Pickup</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("handover")} title="Add a handover episode; then set its times with “Set = frame”">+ Handover</button>
+              <button type="button" className="secondaryButton" onClick={() => addAnnotation("no_event")} title="Add an episode where nothing was picked up or handed over">+ No event</button>
             </div>
             {file.annotations.length === 0 && <p className="emptyText">No episodes yet.</p>}
             <ul className="episodeList">

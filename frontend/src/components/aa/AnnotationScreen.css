@@ -287,3 +287,20 @@
 .warningMessage p {
   margin: 0 0 8px;
 }
+
+/* DIP-62 usability fix (D10, D11): first-visit guide. */
+.annotationHelp {
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+}
+
+.annotationHelp h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.annotationHelp ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  line-height: 1.6;
+}

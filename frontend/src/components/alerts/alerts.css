@@ -41,10 +41,13 @@
   flex-wrap: wrap;
 }
 
-.exportPanel {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid #e2e8f0;
+.exportPanel .rowActions {
+  align-items: center;
+}
+
+.exportTitle {
+  font-size: 18px;
+  margin-bottom: 4px;
 }
 
 .alertTable {
@@ -173,4 +176,24 @@
   .reviewFields {
     grid-template-columns: 1fr;
   }
+}
+
+/* DIP-62 usability fix (D7): explained empty log. */
+.emptyLog {
+  padding: 18px 20px;
+  border: 1px dashed #94a3b8;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #334155;
+}
+
+.emptyLog strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 17px;
+  color: #0f172a;
+}
+
+.emptyLog p {
+  margin: 4px 0 0;
 }

@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { describeAlertError, listAlerts, type AlertFilters, type AlertResource } from "../../api/aa/alerts";
 import { describeScore } from "../../api/aa/forecasts";
+import { listAnticipationModels } from "../../api/aa/models";
 import { openAlert, openAlertLog } from "../../navigation";
 import {
   ACTIONS,
@@ -20,7 +21,7 @@ import {
   queryFromFilters,
   timezoneLabel,
 } from "./alertFilters";
-import { CLIP_TEXT, REVIEW_TEXT, actionText, localAndUtc, participants } from "./alertFormat";
+import { CLIP_TEXT, REVIEW_TEXT, actionText, emptyLogText, localAndUtc, participants, type EmptyLogContext } from "./alertFormat";
 import ExportPanel from "./ExportPanel";
 import "./alerts.css";
 
@@ -86,6 +87,8 @@ export default function AlertLog({ query }: AlertLogProps) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const filtered = canonical !== "";
+  const [emptyContext, setEmptyContext] = useState<{ key: string; value: Omit<EmptyLogContext, "filtered"> } | null>(null);
+  const isEmpty = !error && alerts?.length === 0;
 
   useEffect(() => {
     let active = true;
@@ -106,6 +109,28 @@ export default function AlertLog({ query }: AlertLogProps) {
       active = false;
     };
   }, [canonical, attempt]);
+
+  // D7: when the list is empty, find out why (model installed? log empty or only filtered?).
+  useEffect(() => {
+    if (!isEmpty) return;
+    let active = true;
+    const models = listAnticipationModels().then(
+      (data) => data.state,
+      () => null
+    );
+    const anyAlert = filtered
+      ? listAlerts({}, 1).then(
+          (page) => page.alerts.length > 0,
+          () => null
+        )
+      : Promise.resolve(false);
+    void Promise.all([models, anyAlert]).then(([modelState, logHasAlerts]) => {
+      if (active) setEmptyContext({ key: canonical, value: { modelState, logHasAlerts } });
+    });
+    return () => {
+      active = false;
+    };
+  }, [isEmpty, filtered, canonical]);
 
   function apply(event: React.FormEvent) {
     event.preventDefault();
@@ -223,8 +248,11 @@ export default function AlertLog({ query }: AlertLogProps) {
             Clear
           </button>
         </div>
-        <ExportPanel filters={filters} disabled={Boolean(error) || alerts === null} />
       </form>
+
+      <section className="resultsCard">
+        <ExportPanel filters={filters} disabled={Boolean(error) || alerts === null} />
+      </section>
 
       <section className="resultsCard">
         {error && (
@@ -237,13 +265,12 @@ export default function AlertLog({ query }: AlertLogProps) {
           </div>
         )}
         {!error && alerts === null && <p className="emptyText">Loading alerts…</p>}
-        {!error && alerts?.length === 0 && (
-          <p className="emptyText">
-            {filtered
-              ? "No alerts match these filters."
-              : "No alerts yet. Alerts are saved only when a job or camera runs with forecasting and “Save alerts” enabled."}
-          </p>
-        )}
+        {isEmpty &&
+          (emptyContext?.key === canonical ? (
+            <EmptyLog text={emptyLogText({ filtered, ...emptyContext.value })} />
+          ) : (
+            <p className="emptyText">No alerts found. Checking why…</p>
+          ))}
         {alerts && alerts.length > 0 && (
           <table className="alertTable">
             <thead>
@@ -299,6 +326,17 @@ export default function AlertLog({ query }: AlertLogProps) {
           </button>
         )}
       </section>
+    </div>
+  );
+}
+
+function EmptyLog({ text }: { text: ReturnType<typeof emptyLogText> }) {
+  return (
+    <div className="emptyLog" role="status">
+      <strong>{text.title}</strong>
+      {text.lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
     </div>
   );
 }

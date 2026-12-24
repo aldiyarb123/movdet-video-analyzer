@@ -88,3 +88,31 @@ export function searchState(request: SearchRequest | null, result: SearchResult 
   if (!result || result.id !== request.id) return { kind: "loading" };
   return "response" in result ? { kind: "done", response: result.response } : { kind: "error", text: result.error };
 }
+
+/** DIP-62 usability fix (D3): what to tell someone who clicked a person instead of an item. */
+export function personSelectionHint(personId: number, itemsInFrame: readonly { id: number; class: string }[]): string {
+  const start = `#${personId} is a person. Events are searched per item: to see who touched an item and when, `;
+  return itemsInFrame.length > 0
+    ? `${start}click the item's box on the video or pick it here:`
+    : `${start}choose the item under “Item” below (no laptop, backpack or suitcase is visible in this frame).`;
+}
+
+/**
+ * DIP-62 usability fix (D2, D4, D5): one plain sentence saying who did what to which item.
+ * Forecasts stay worded as predictions, never as observed events.
+ */
+export function eventSentence(event: Pick<ObjectEvent, "kind" | "source" | "participants" | "object">): string {
+  const item = `${event.object.object_class} #${event.object.object_id}`;
+  const people = event.participants.map((p) => `#${p.person_id}`);
+  const who = people.length > 0 ? `Person ${people.join(", ")}` : "Unknown person";
+  if (event.source === "alert") return `Forecast: ${event.kind} of ${item} by ${who.toLowerCase()} (prediction, not observed)`;
+  if (event.source === "contact") return `${who} touched ${item} (detected)`;
+  if (event.kind === "handover") {
+    const giver = event.participants.find((p) => p.role === "giver");
+    const receiver = event.participants.find((p) => p.role === "receiver");
+    return giver && receiver
+      ? `Person #${giver.person_id} handed ${item} to person #${receiver.person_id}`
+      : `${who} handed over ${item}`;
+  }
+  return event.kind === "pickup" ? `${who} picked up ${item}` : `${who} touched ${item}`;
+}

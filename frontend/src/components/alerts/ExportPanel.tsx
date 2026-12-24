@@ -68,19 +68,42 @@ export default function ExportPanel({ filters, disabled }: ExportPanelProps) {
     }
   }
 
+  // DIP-62 usability fix (D8, D9, D12): one clearly labelled main action ("Download CSV"),
+  // the other formats as secondary buttons, and a tooltip on each that says what it does.
   return (
-    <div className="exportPanel">
-      <span className="fieldLabel">Export current filters</span>
+    <div className="exportPanel" id="alert-export">
+      <h2 className="exportTitle">⬇ Export alerts</h2>
+      <p className="hint">Downloads every alert that matches the filters above as a file.</p>
       <div className="rowActions">
-        {(["json", "csv"] as const).map((format) => (
-          <span key={format} className="rowActions">
-            <button type="button" className="secondaryButton" disabled={disabled || busy} onClick={() => void run(format, false)}>
-              {format.toUpperCase()} · this page
-            </button>
-            <button type="button" className="secondaryButton" disabled={disabled || busy} onClick={() => void run(format, true)}>
-              {format.toUpperCase()} · all pages
-            </button>
-          </span>
+        <button
+          type="button"
+          className="primaryButton compact"
+          disabled={disabled || busy}
+          onClick={() => void run("csv", true)}
+          title="Download a CSV file with all alerts that match the current filters (all pages)"
+        >
+          Download CSV
+        </button>
+        <button
+          type="button"
+          className="secondaryButton"
+          disabled={disabled || busy}
+          onClick={() => void run("json", true)}
+          title="Download a JSON file with all alerts that match the current filters (all pages)"
+        >
+          Download JSON
+        </button>
+        {(["csv", "json"] as const).map((format) => (
+          <button
+            key={format}
+            type="button"
+            className="linkButton"
+            disabled={disabled || busy}
+            onClick={() => void run(format, false)}
+            title={`Download only the first page (up to 100 alerts) as ${format.toUpperCase()}`}
+          >
+            {format.toUpperCase()} · first page only
+          </button>
         ))}
         {busy && (
           <button type="button" className="linkButton dangerLink" onClick={() => abortRef.current?.abort()}>

@@ -2,7 +2,7 @@
 // Uses the DIP-68 search (GET /api/jobs/{id}/object-events). Forecasts are drawn
 // as prediction windows and never as observed events; scores are never percentages.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   OBJECT_CLASSES,
   OBJECT_EVENT_KINDS,
@@ -24,7 +24,9 @@ import { openAlert } from "../../navigation";
 import {
   LANE_LABELS,
   LANE_ORDER,
+  eventSentence,
   formatSeconds,
+  personSelectionHint,
   searchState,
   timelineLanes,
   type SearchRequest,
@@ -43,6 +45,10 @@ interface ObjectEventsPanelProps {
   onSeek: (seconds: number) => void;
   /** Tracker IDs to emphasize on the video with their role; null clears. */
   onHighlight: (tracks: Map<number, string> | null) => void;
+  /** DIP-62: a person that was clicked instead of an item, with the items visible now. */
+  personHintId?: number | null;
+  itemsInFrame?: readonly { id: number; class: string }[];
+  onDismissPersonHint?: () => void;
 }
 
 const KIND_LABELS: Record<ObjectEventKind, string> = { touch: "touch", pickup: "pickup", handover: "handover" };
@@ -100,18 +106,18 @@ function EventDetail({ event, onSeek }: { event: ObjectEvent; onSeek: (seconds: 
           Show at {formatSeconds(event.time_s)}
         </button>
         {event.alert_id && (
-          <button type="button" className="secondaryButton" onClick={() => event.alert_id && openAlert(event.alert_id)}>
+          <button type="button" className="secondaryButton" onClick={() => event.alert_id && openAlert(event.alert_id)} title="Open the saved alert with its clip and review">
             Open alert
           </button>
         )}
         {event.clip?.url ? (
-          <a className="linkButton" href={event.clip.url} target="_blank" rel="noreferrer">
+          <a className="linkButton" href={event.clip.url} target="_blank" rel="noreferrer" title="Open the evidence clip in a new tab">
             Open clip
           </a>
         ) : (
           event.clip && <span className="hint">Clip {event.clip.state}</span>
         )}
-        <a className="linkButton" href={event.viewer_url} title="Link that opens this job at the event time">
+        <a className="linkButton" href={event.viewer_url} title="Copyable link that opens this job at the event time">
           Link to this moment
         </a>
       </div>
@@ -127,6 +133,9 @@ export default function ObjectEventsPanel({
   onObjectChange,
   onSeek,
   onHighlight,
+  personHintId = null,
+  itemsInFrame = [],
+  onDismissPersonHint,
 }: ObjectEventsPanelProps) {
   const objectTracks = useMemo(
     () => tracks.tracks.filter((track) => (OBJECT_CLASSES as readonly string[]).includes(track.class)),
@@ -143,6 +152,12 @@ export default function ObjectEventsPanel({
   const [request, setRequest] = useState<SearchRequest | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
   const state = searchState(request, result);
+  const personHintRef = useRef<HTMLDivElement>(null);
+
+  // The panel is below the video: bring the person hint into view when it appears.
+  useEffect(() => {
+    if (personHintId !== null) personHintRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [personHintId]);
 
   const durationS = tracks.fps > 0 ? tracks.frames / tracks.fps : 0;
   const start = parseTime(startText);
@@ -239,6 +254,28 @@ export default function ObjectEventsPanel({
         and when. Forecasts are model predictions and are drawn separately from observed events.
       </p>
 
+      {personHintId !== null && (
+        <div className="personHint" role="status" ref={personHintRef}>
+          <p>{personSelectionHint(personHintId, itemsInFrame)}</p>
+          <div className="rowActions">
+            {itemsInFrame.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="secondaryButton"
+                onClick={() => onObjectChange(item.id)}
+                title={`Search events of ${item.class} #${item.id}`}
+              >
+                {item.class} #{item.id}
+              </button>
+            ))}
+            <button type="button" className="linkButton" onClick={onDismissPersonHint}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="objectEventForm">
         <label>
           Item
@@ -274,7 +311,7 @@ export default function ObjectEventsPanel({
           From (s)
           <span className="inlineField">
             <input value={startText} onChange={(event) => setStartText(event.target.value)} placeholder="start" inputMode="decimal" />
-            <button type="button" className="linkButton" onClick={() => setStartText(currentTime.toFixed(2))}>
+            <button type="button" className="linkButton" onClick={() => setStartText(currentTime.toFixed(2))} title="Use the current video time as the start">
               now
             </button>
           </span>
@@ -283,7 +320,7 @@ export default function ObjectEventsPanel({
           To (s)
           <span className="inlineField">
             <input value={endText} onChange={(event) => setEndText(event.target.value)} placeholder="end" inputMode="decimal" />
-            <button type="button" className="linkButton" onClick={() => setEndText(currentTime.toFixed(2))}>
+            <button type="button" className="linkButton" onClick={() => setEndText(currentTime.toFixed(2))} title="Use the current video time as the end">
               now
             </button>
           </span>
@@ -310,9 +347,9 @@ export default function ObjectEventsPanel({
         </fieldset>
         <label className="checkLabel">
           <input type="checkbox" checked={includeUnreviewed} onChange={(event) => setIncludeUnreviewed(event.target.checked)} />
-          Include unconfirmed annotations
+          <span title="Also show annotations not yet marked as confirmed">Include unconfirmed annotations</span>
         </label>
-        <button type="button" className="primaryButton compact" disabled={Boolean(formError) || state.kind === "loading"} onClick={runSearch}>
+        <button type="button" className="primaryButton compact" disabled={Boolean(formError) || state.kind === "loading"} onClick={runSearch} title="Find events for the chosen item, interval, kinds and sources">
           Search
         </button>
       </div>
@@ -413,25 +450,43 @@ export default function ObjectEventsPanel({
           {selectedEvent && <EventDetail event={selectedEvent} onSeek={onSeek} />}
 
           {response.events.length > 0 && (
-            <ul className="objectEventList">
-              {response.events.map((event) => (
-                <li key={event.event_id}>
-                  <button
-                    type="button"
-                    className={event.event_id === selectedEventId ? "episodeItem selected" : "episodeItem"}
-                    onClick={() => chooseEvent(event)}
-                  >
-                    <span>
-                      <strong>{formatSeconds(event.time_s)}</strong> · {eventTitle(event)} · {participantsText(event)}
-                      {event.source === "alert" && <> · {formatModelScore(event)}</>}
-                    </span>
-                    <span className={event.source === "annotation" && event.review_state === "confirmed" ? "issueBadge ok" : "issueBadge warning"}>
-                      {REVIEW_STATE_LABELS[event.review_state] ?? event.review_state}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <>
+              {/* DIP-62 usability fix (D2, D4, D5): who and when first, with an explicit jump to the moment. */}
+              <h3 className="subheading">Who interacted with the item, and when</h3>
+              <ul className="objectEventList">
+                {response.events.map((event) => (
+                  <li key={event.event_id} className={event.event_id === selectedEventId ? "eventRow selected" : "eventRow"}>
+                    <button
+                      type="button"
+                      className="eventRowMain"
+                      onClick={() => chooseEvent(event)}
+                      title="Show this event on the video and the timeline"
+                    >
+                      <span className="eventTime">{formatSeconds(event.time_s)}</span>
+                      <span>
+                        <strong>{eventSentence(event)}</strong>
+                        <span className="hint">
+                          {" "}
+                          · {eventTitle(event)}
+                          {event.source === "alert" && <> · {formatModelScore(event)}</>}
+                        </span>
+                      </span>
+                      <span className={event.source === "annotation" && event.review_state === "confirmed" ? "issueBadge ok" : "issueBadge warning"}>
+                        {REVIEW_STATE_LABELS[event.review_state] ?? event.review_state}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="secondaryButton goToMoment"
+                      onClick={() => chooseEvent(event)}
+                      title={`Move the video to ${formatSeconds(event.time_s)} and highlight the people involved`}
+                    >
+                      ▶ Go to {formatSeconds(event.time_s)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </>
       )}

@@ -297,3 +297,14 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* DIP-62 usability fix (D6): selected track without a box in this frame. */
+.trackAbsence {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 14px;
+}

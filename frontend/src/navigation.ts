@@ -7,12 +7,13 @@
 // takes the frame rate and video from that job.
 // "#/study" is the DIP-75 search-time study (facilitator setup, runs, results).
 // "#/errors" reviews missed events and false alerts from an imported error file (DIP-77).
+// "#/recent" is the upload page scrolled to the list of processed videos (DIP-62 usability fix).
 // The hash survives page reloads; the last opened job is also kept in localStorage.
 
 import { useSyncExternalStore } from "react";
 
 export type Route =
-  | { page: "upload" }
+  | { page: "upload"; recent?: true }
   | { page: "job"; jobId: string; startTimeS: number | null }
   | { page: "annotate"; jobId: string }
   | { page: "camera"; cameraId: string }
@@ -42,6 +43,7 @@ export function parseRoute(hash: string): Route {
   if (path === "#/compare") return { page: "compare", jobId: new URLSearchParams(query).get("job") || null };
   if (path === "#/study") return { page: "study" };
   if (path === "#/errors") return { page: "errors" };
+  if (path === "#/recent") return { page: "upload", recent: true };
   const alert = /^#\/alerts\/([^/?#]+)$/.exec(path);
   if (alert) return { page: "alert", alertId: decodeURIComponent(alert[1]), query };
   return { page: "upload" };
@@ -101,6 +103,11 @@ export function openStudy(): void {
 /** DIP-77: review of missed events and false alerts. */
 export function openErrorReview(): void {
   window.location.hash = "#/errors";
+}
+
+/** DIP-62 usability fix (D1): the list of processed videos on the upload page. */
+export function openRecentAnalyses(): void {
+  window.location.hash = "#/recent";
 }
 
 export function openUpload(): void {

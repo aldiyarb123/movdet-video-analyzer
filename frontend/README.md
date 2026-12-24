@@ -28,7 +28,7 @@ npm test         # vitest unit tests
 ## Results viewer (DIP-48)
 
 - After `POST /api/jobs` the app navigates to `#/jobs/<id>`. A page reload keeps
-  the job; older jobs are opened from **Recent Jobs**.
+  the job; older jobs are opened from **Recent analyses** (header link, `#/recent`).
 - Status comes from Server-Sent Events (`/api/jobs/{id}/events`). If the stream
   breaks before a final status, the client polls `GET /api/jobs/{id}` every second.
 - After `done` the viewer loads `/api/jobs/{id}/video` and `/api/jobs/{id}/tracks`.
@@ -49,7 +49,7 @@ codec (H.264 MP4 is safe; MPEG-4 Part 2 `mp4v` files are not played by Chrome).
 
 ## Interaction annotation (DIP-50)
 
-Open a finished job and press **Annotate interactions** (`#/jobs/<id>/annotate`).
+Open a finished job and press **Mark moments (annotate)** (`#/jobs/<id>/annotate`).
 Create the job with `person` and `laptop`/`backpack`/`suitcase` so that the
 objects have tracks.
 
